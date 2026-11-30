@@ -42,6 +42,36 @@ function freshClaude(pane) {
   run("pane.close", { pane });
 }
 
+// Alt+click marks an idle agent unread: its row shows as done until someone looks at it (its
+// pane gets the focus, or loses it and gets it back when it was focused when marked), or it starts
+// working again. Herdr has no command for this, so only this list shows it. Shared value
+// { [address]: { focused } }, `focused` being whether its pane had the focus when it was marked.
+const UNREAD = "leddt-agents.unread";
+function toggleUnread(a) {
+  const unread = { ...(shared(UNREAD) ?? {}) };
+  if (unread[a.address]) delete unread[a.address];
+  else if (a.status === "idle") unread[a.address] = { focused: a.focused };
+  else return;
+  setShared(UNREAD, unread);
+}
+// Drops the marks that were read; returns the marks left.
+function readUnread(list) {
+  const unread = shared(UNREAD) ?? {};
+  const byAddress = new Map(list.map((a) => [a.address, a]));
+  const live = new Set(terminals().filter((t) => t.state === "live").map((t) => t.address));
+  const next = {};
+  let dirty = false;
+  for (const [address, mark] of Object.entries(unread)) {
+    const a = byAddress.get(address);
+    // An agent missing from the list for now (another machine away) keeps its mark while its terminal lives.
+    if (!a ? !live.has(address) : a.status === "working" || a.status === "blocked" || (a.focused && !mark.focused)) { dirty = true; continue; }
+    if (a && mark.focused && !a.focused) { next[address] = { focused: false }; dirty = true; continue; }
+    next[address] = mark;
+  }
+  if (dirty) setShared(UNREAD, next);
+  return next;
+}
+
 const RANK = { blocked: 4, done: 3, working: 2, idle: 1 };
 // A sub-agent without a pane isn't in agents(): its raw word, error counting as
 // blocked. It's never done: it reports to its parent, and the parent's done is the news.
@@ -281,13 +311,15 @@ export default class Agents extends View {
     if (props()?.sortMenu) return this.sortMenu(t);
     const collapsed = narrow();
     const sort = sortOf();
-    let list = agents();
+    const raw = agents();
+    const unread = readUnread(raw);
+    let list = raw.map((a) => (unread[a.address] && a.status === "idle" ? { ...a, status: "done", unread: true } : a));
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
     this.migratePins(all);
     const shown = focused()?.agent;
     const now = Date.now();
-    this.track(list, now);
+    this.track(raw, now);
     // A kept sub-agent (one with a pane) is in agents() too: where a tree shows
     // it, it gets no row of its own, unless it's pinned.
     const nested = new Set(collapsed ? [] : list.flatMap((a) => this.tree(all, a.address).map((s) => s.t.address)));
@@ -356,7 +388,7 @@ export default class Agents extends View {
           .gap(4)
           .when(a.focused, (el) => el.bg(t.selected))
           .hover((s) => s.bg(t.hover))
-          .on_click(() => run("pane.focus", { pane: a.pane }))
+          .on_click((e) => (e.modifiers.alt ? toggleUnread(a) : run("pane.focus", { pane: a.pane })))
           .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1)))
           .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a, true)));
       }
@@ -416,9 +448,10 @@ export default class Agents extends View {
           else if (this.hovered === a.address) this.hovered = null;
           cx.notify();
         })
-        .when(isClaude(a), (el) => el.tooltip("Double-click to rename"))
+        .tooltip(`${isClaude(a) ? "Double-click to rename · " : ""}Alt+click to mark ${a.unread ? "read" : "unread"}`)
         .on_click((e) => {
-          if (e.click_count === 2 && isClaude(a)) openRename(a, clean(a.title));
+          if (e.modifiers.alt) toggleUnread(a);
+          else if (e.click_count === 2 && isClaude(a)) openRename(a, clean(a.title));
           else run("pane.focus", { pane: a.pane });
         })
         .when(Boolean(pic), el => el.child(div().id(`agent-fold-${a.address}`)
