@@ -56,9 +56,12 @@ async function both(a, b) {
   return done.map((d) => d.value);
 }
 
-// A pull request is looked for when its place's git is (see `due`), at most this often.
+// A repo's pull requests are looked for when its places' git is (see `due`), at most this
+// often, except after a turn: its push was looked at before the PR it opened existed.
 const PR_MIN = 30000;
-const prKey = (g) => JSON.stringify([g.repo, g.branch]);
+// Every looked-at repo's open pull requests, for other mods (leddt-branches):
+// { [repo]: { [branch]: { number, url, draft } } }, repo as JSON.stringify([machine, git common dir]).
+const PRS = "leddt-spaces.prs";
 
 // "~/code/x" for a folder under home, else the folder as is.
 function shortPath(path) {
@@ -92,21 +95,25 @@ async function az(args, opts) {
   try { return await exec("az", args, opts); } catch { return exec("az.cmd", args, opts); }
 }
 
-// The branch's open pull request: { number, url, draft }, or null.
-async function findPr(f, branch, cwd, on) {
+// The repo's open pull requests, by source branch: { [branch]: { number, url, draft } }.
+// One request for the whole repo, so the cost doesn't grow with its branches.
+async function findPrs(f, cwd, on) {
+  const prs = {};
   if (f.kind === "github") {
-    const r = await exec("gh", ["pr", "list", "--head", branch, "--state", "open", "--json", "number,url,isDraft", "--limit", "1"], { cwd, on });
+    const r = await exec("gh", ["pr", "list", "--state", "open", "--json", "number,url,isDraft,headRefName", "--limit", "200"], { cwd, on });
     if (r.code !== 0) throw new Error(r.stderr);
-    const pr = JSON.parse(r.stdout || "[]")[0];
-    return pr ? { number: pr.number, url: pr.url, draft: pr.isDraft } : null;
+    for (const pr of JSON.parse(r.stdout || "[]")) prs[pr.headRefName] ??= { number: pr.number, url: pr.url, draft: pr.isDraft };
+    return prs;
   }
   const r = await az(["repos", "pr", "list", "--organization", f.org, "--project", f.project, "--repository", f.repo,
-    "--source-branch", `refs/heads/${branch}`, "--status", "active", "--top", "1", "-o", "json"], { cwd, on, timeout: 60000 });
+    "--status", "active", "--top", "200", "-o", "json"], { cwd, on, timeout: 60000 });
   if (r.code !== 0) throw new Error(r.stderr);
-  const pr = JSON.parse(r.stdout || "[]")[0];
-  if (!pr) return null;
-  const url = `${f.org}/${encodeURIComponent(f.project)}/_git/${encodeURIComponent(f.repo)}/pullrequest/${pr.pullRequestId}`;
-  return { number: pr.pullRequestId, url, draft: !!pr.isDraft };
+  for (const pr of JSON.parse(r.stdout || "[]")) {
+    const branch = (pr.sourceRefName ?? "").replace(/^refs\/heads\//, "");
+    const url = `${f.org}/${encodeURIComponent(f.project)}/_git/${encodeURIComponent(f.repo)}/pullrequest/${pr.pullRequestId}`;
+    if (branch) prs[branch] ??= { number: pr.pullRequestId, url, draft: !!pr.isDraft };
+  }
+  return prs;
 }
 
 // Avatars can be the project's icon. Each space's choice, set from its menu (leddt-menu):
@@ -300,12 +307,14 @@ export default class Spaces extends View {
     this.unsure = new Set(); // where()s git couldn't answer for (a machine away)
     this.pending = new Set(); // where()s to look at next
     this.busy = {}; // pane -> an agent working or a program in front of its shell
+    this.turnEnded = new Set(); // where()s due for a turn that ended: their PR is looked for then
     this.ready = {}; // machine -> its layout was readable at the last look
     this.at = {}; // space -> its where() at the last look
     this.watching = new Map(); // local repos' pending folder watches
-    this.prs = {}; // prKey() -> { number, url, draft }, null: none open
-    this.prAt = {}; // prKey() -> when it was last looked for
-    this.prPending = new Map(); // prKey() -> where to ask
+    // What it last found, shown until the first look of this run.
+    this.prs = { ...(shared(PRS) ?? {}) }; // repo -> { [branch]: { number, url, draft } }
+    this.prAt = {}; // repo -> when it was last looked for
+    this.prPending = new Map(); // repo -> where to ask
     this.forges = {}; // repo -> forge() of its origin, null: neither
     this.found = {}; // iconKey(on, top) -> the repo's icon file, null: none conclusive
     this.icons = {}; // iconKey(on, file) -> its copy for image(), null: couldn't copy; absent: not yet
@@ -520,7 +529,10 @@ export default class Spaces extends View {
     for (const p of ps) {
       if (!p.terminal || !spaceOf[p.tab]) continue;
       busy[p.pane] = p.status === "working" || !(p.program?.shell || p.program?.agent);
-      if (this.busy[p.pane] && !busy[p.pane]) this.sameRepo(at[spaceOf[p.tab].id], keys).forEach((k) => due.add(k));
+      if (this.busy[p.pane] && !busy[p.pane]) this.sameRepo(at[spaceOf[p.tab].id], keys).forEach((k) => {
+        due.add(k);
+        this.turnEnded.add(k);
+      });
     }
     this.busy = busy;
     for (const m of machines()) {
@@ -621,6 +633,7 @@ export default class Spaces extends View {
     const [on, cwd] = JSON.parse(key);
     this.checked[key] = Date.now();
     this.unsure.delete(key);
+    const turnEnded = this.turnEnded.delete(key);
     try {
       // Ref-only reads avoid scanning the worktree or waking its index watch.
       // Two reads: a folder name may itself contain a newline.
@@ -651,13 +664,19 @@ export default class Spaces extends View {
       this.git[key] = info;
       if (!on) this.watch(repo, cx);
       // A turn that ended may have opened the PR: look whenever git was looked at.
-      const pk = prKey(info);
-      if (info.branch && Date.now() - (this.prAt[pk] ?? 0) > PR_MIN) this.refreshPr(pk, { info, cwd, on }, cx);
+      if (turnEnded || Date.now() - (this.prAt[info.repo] ?? 0) > PR_MIN) this.refreshPr(info.repo, { info, cwd, on }, cx);
     } catch {
       // Couldn't ask (the machine is away): keep what it showed, look again later.
       this.git[key] ??= null;
       this.unsure.add(key);
     }
+  }
+
+  // Shares the pull requests of the repos shown now, when they changed.
+  publishPrs() {
+    const shown = new Set(Object.values(this.git).filter(Boolean).map((g) => g.repo));
+    const prs = Object.fromEntries(Object.entries(this.prs).filter(([repo]) => shown.has(repo)));
+    if (JSON.stringify(prs) !== JSON.stringify(shared(PRS) ?? {})) setShared(PRS, prs);
   }
 
   // One pull request lookup at a time, apart from git's: `az` takes seconds.
@@ -676,11 +695,12 @@ export default class Spaces extends View {
             this.forges[info.repo] = r.code === 0 ? forge(r.stdout) : null;
           }
           const f = this.forges[info.repo];
-          this.prs[k] = f ? await findPr(f, info.branch, cwd, on) : null;
+          this.prs[k] = f ? await findPrs(f, cwd, on) : {};
         } catch {
           // Not installed, not signed in, offline: keep what it showed.
-          this.prs[k] ??= null;
+          this.prs[k] ??= {};
         }
+        this.publishPrs();
         cx.notify();
       }
       this.prBusy = false;
@@ -985,7 +1005,7 @@ export default class Spaces extends View {
     const colors = shared("space.colors") ?? {};
     const color = colors[w.id] ?? "ansi6";
     const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
-    const pr = g?.branch ? this.prs[prKey(g)] : null;
+    const pr = g?.branch ? this.prs[g.repo]?.[g.branch] : null;
     const src = this.iconSource(w, g);
     const icon = src ? this.icons[src.key] : null;
     const avatar = icon

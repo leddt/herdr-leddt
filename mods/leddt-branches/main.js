@@ -27,6 +27,16 @@ const WRITE = ["-c", "core.editor=true"];
 const NETWORK = 120000;
 const plural = (n) => `${n} commit${n === 1 ? "" : "s"}`;
 
+// Open pull requests by repo and source branch, looked for by leddt-spaces:
+// { [JSON.stringify([machine, git common dir])]: { [branch]: { number, url, draft } } }.
+const PRS = "leddt-spaces.prs";
+
+function openUrl(url) {
+  const p = window()?.platform;
+  if (p === "windows") return exec("explorer.exe", [url]);
+  return exec(p === "macos" ? "open" : "xdg-open", [url]);
+}
+
 // Every branch from one for-each-ref: a process per branch is ~0.2s each on
 // Windows. %(ahead-behind:HEAD) needs git 2.41 and a commit to compare with;
 // without either the list still shows, with no counts. The worktree path comes
@@ -145,7 +155,7 @@ export default class Branches extends View {
     const { cwd, on } = location(), context = key(), visiting = context !== this.context;
     if (visiting) {
       this.watched?.pending?.cancel();
-      this.context = context; this.root = null; this.branches = []; this.remotes = []; this.current = null; this.head = null;
+      this.context = context; this.root = null; this.repo = null; this.branches = []; this.remotes = []; this.current = null; this.head = null;
       this.selected = null; this.renaming = null; this.pending = null; this.error = null; this.note = null; this.watched = null;
       this.dirtyAt = 0; this.catchUp = false; this.loading = false;
     }
@@ -176,6 +186,7 @@ export default class Branches extends View {
         this.current = this.branches.find((b) => b.current) ?? null;
         this.head = head.code === 0 ? head.stdout.trim() : null;
         if (this.selected && !this.branches.some((b) => b.ref === this.selected)) { this.selected = null; this.renaming = null; }
+        this.repo = common.code === 0 ? JSON.stringify([on, common.stdout.replace(/\n$/, "")]) : null;
         if (common.code === 0) this.watch(common.stdout.replace(/\n$/, ""), cx);
         this.loadDetail(cx);
       } catch (e) { if (key() === context) this.error = String(e?.message ?? e); }
@@ -367,15 +378,28 @@ export default class Branches extends View {
     return el.when(ahead > 0, (e) => e.child(div().text_color(t.ansi2).child(`↑${ahead}`))).when(behind > 0, (e) => e.child(div().text_color(t.ansi1).child(`↓${behind}`)));
   }
 
+  // The branch's open pull request: a click opens it. Remote rows only on origin, where PRs come from.
+  prChip(b, t) {
+    const pr = this.repo && (!b.remote || b.remote === "origin") ? shared(PRS)?.[this.repo]?.[b.name] : null;
+    if (!pr) return null;
+    return div().id(`pr-${b.ref}`).flex_none().px(4).rounded(4).text_size(11).font_medium().cursor_pointer()
+      .text_color(pr.draft ? t.dim : t.accent).hover((s) => s.bg(t.selected).text_color(t.foreground))
+      .tooltip(`${pr.draft ? "Draft pull request" : "Pull request"} #${pr.number}: open in the browser`)
+      .on_mouse_down("left", (_e, cx) => cx.stop_propagation())
+      .on_click((_e, cx) => { cx.stop_propagation(); openUrl(pr.url).catch(() => {}); })
+      .child(`#${pr.number}`);
+  }
+
   row(b, t) {
     // Under the pointer, the branch's actions take the place of its date and counts.
-    const hot = this.hover === b.ref && !this.busy && this.renaming !== b.ref;
+    const hot = this.hover === b.ref && !this.busy && this.renaming !== b.ref, pr = this.prChip(b, t);
     return h_flex().id(`branch-${b.ref}`).h(28).flex_none().pl(10).pr(8).gap(8).items_center().rounded(7).cursor_pointer()
       .when(this.selected === b.ref, (e) => e.bg(t.selected)).hover((s) => s.bg(t.hover))
       .on_hover((hovered, cx) => { if (hovered) this.hover = b.ref; else if (this.hover === b.ref) this.hover = null; cx.notify(); })
       .on_click((e, cx) => this.click(e, b, cx))
       .child(div().w(6).flex_none().when(b.current, (e) => e.h(6).rounded(3).bg(t.accent)))
       .child(div().flex_1().min_w(0).truncate().when(b.current, (e) => e.font_semibold()).child(b.name))
+      .when(Boolean(pr), (e) => e.child(pr))
       .when(b.current, (e) => e.child(this.chip(t, "current")))
       .when(Boolean(b.elsewhere), (e) => e.child(this.chip(t, "worktree").id(`worktree-${b.ref}`).tooltip(`Checked out in ${b.elsewhere}`)))
       .when(Boolean(b.gone), (e) => e.child(this.chip(t, "upstream gone")))
