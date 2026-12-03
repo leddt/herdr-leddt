@@ -6,7 +6,7 @@
 
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar } from "gpui-base";
-import { spaces, panes, focused, exec, watchFolder, theme, notify, openOverlay, nextCommand, shared, window } from "herdr";
+import { spaces, panes, focused, exec, watchFolder, theme, notify, openOverlay, nextCommand, shared, window, props } from "herdr";
 
 function location() {
   const space = spaces().find((s) => s.active), f = focused();
@@ -495,15 +495,21 @@ export default class Branches extends View {
       .text_color(on ? t.muted : t.dim).tooltip(tip)
       .when(on, (e) => e.cursor_pointer().hover((s) => s.bg(t.hover).text_color(t.foreground)).on_click((_e, cx) => act(cx)))
       .child(label);
-    return v_flex().id("branches").size_full().min_h(0).rounded(10).overflow_hidden().bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13).track_focus(this.handle)
+    // `bare` (layout props), as for the shipped Files and Changes: no card, the layout's surface shows through.
+    const bare = props()?.bare === true;
+    return v_flex().id("branches").size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+      .when(!bare, el => el.rounded(10).bg(t.background).border_1().border_color(t.border))
+      .track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key !== "escape") return;
         if (this.renaming) this.renaming = null;
         else if (!this.typing) return;
         this.typing = false; this.handle.focus(); cx.stop_propagation(); cx.notify();
       })
-      .child(h_flex().h(42).flex_none().px(14).gap(6).items_center().border_b(1).border_color(t.border)
-        .child(div().font_semibold().child("Branches"))
+      .child(h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(6).items_center()
+        .when(bare, el => el.text_size(12.5))
+        .when(!bare, el => el.border_b(1).border_color(t.border))
+        .child((bare ? div().font_medium() : div().font_semibold()).child("Branches"))
         .child(this.chip(t, `${locals.length} local`))
         .when(Boolean(this.busy), (e) => e.child(svg("mods/workspace-chrome/spinner.svg").size(13).flex_none().text_color(t.working).spin(900))
           .child(div().text_size(11).text_color(t.dim).child(`${this.busy}…`)))

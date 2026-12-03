@@ -1,6 +1,6 @@
 import { View, div } from "gpui-kit";
-import { h_flex } from "gpui-base";
-import { theme, home, readTextFile } from "herdr";
+import { h_flex, v_flex } from "gpui-base";
+import { theme, home, readTextFile, layout } from "herdr";
 
 const URL = "https://api.anthropic.com/api/oauth/usage";
 const POLL_MS = 5 * 60000;
@@ -24,7 +24,19 @@ function track(t) {
   return /^#[0-9a-f]{6}$/i.test(t.dim) ? `${t.dim}66` : t.border;
 }
 
-// One line, drawn beside workspace-status at the bottom of the work column.
+function find(node, id) {
+  if (node?.id === id) return node;
+  for (const child of node?.children ?? []) {
+    const found = find(child, id);
+    if (found) return found;
+  }
+  return null;
+}
+
+// The sidebar's rail goes by its width, as in leddt-chrome.
+const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+
+// Two lines at the bottom of the sidebar, above its footer; on the rail, only the percentages.
 export default class ClaudeUsage extends View {
   init(_props, cx) {
     this.data = null;
@@ -80,20 +92,26 @@ export default class ClaudeUsage extends View {
     const t = theme();
     const pct = Math.max(0, Math.min(100, entry?.utilization ?? 0));
     const color = pct >= 90 ? t.blocked : pct >= 70 ? t.done : t.accent;
-    return h_flex().id(id).flex_none().gap(6).items_center().whitespace_nowrap()
-      .child(div().text_color(t.muted).child(label))
-      .child(div().w(44).h(4).rounded(2).bg(track(t))
+    if (narrow()) return div().id(id).text_size(10.5).text_color(entry && pct >= 70 ? color : t.dim)
+      .tooltip(entry ? `${label}: ${Math.round(pct)}%, resets in ${untilText(entry.resets_at)}` : label)
+      .child(entry ? `${Math.round(pct)}%` : "—");
+    return h_flex().id(id).w_full().gap(8).items_center().whitespace_nowrap()
+      .child(div().w(34).flex_none().text_color(t.muted).child(label))
+      .child(div().flex_1().min_w(0).h(4).rounded(2).bg(track(t))
         .child(div().h_full().rounded(2).bg(color).w(`${pct}%`).transition("width", 400)))
-      .child(div().text_color(t.dim).child(
+      .child(div().flex_none().text_color(t.dim).child(
         entry ? `${Math.round(pct)}% · ${untilText(entry.resets_at)}` : "—"));
   }
 
   render() {
     const t = theme();
-    return h_flex().id("root").size_full().bg(t.chrome).border_t(1).border_color(t.border)
-      .px(14).gap(14).items_center().overflow_hidden().text_size(11.8).cursor_pointer()
+    const rail = narrow();
+    return v_flex().id("root").size_full().bg(t.chrome).border_t(1).border_color(t.border)
+      .px(rail ? 0 : 16).gap(4).justify_center().when(rail, el => el.items_center())
+      .overflow_hidden().text_size(11.5).cursor_pointer()
+      .tooltip("Claude usage (click to refresh)")
       .on_click((_e, cx) => this.refresh(cx, true))
-      .when(!!this.error, (el) => el.child(div().text_color(t.blocked).truncate().child(this.error)))
+      .when(!!this.error, (el) => el.child(div().text_color(t.blocked).truncate().child(rail ? "!" : this.error)))
       .when(!this.error, (el) => el
         .child(this.meter("five", "5h", this.data?.five_hour))
         .child(this.meter("week", "Week", this.data?.seven_day)));

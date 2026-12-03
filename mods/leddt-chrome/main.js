@@ -45,7 +45,8 @@ export default class WorkspaceChrome extends View {
         .on_click(action).child(svg(`mods/workspace-chrome/${icon}.svg`).size(14))
         .when(!collapsed, el => el.child(label));
       const ready = div().size(6).rounded_full().bg(t.accent);
-      return v_flex().size_full().bg(t.chrome).border_t(1).border_color(t.border).px(8).pt(4).pb(8).text_size(13)
+      // No hairline: leddt-usage, just above, draws the one that ends the lists.
+      return v_flex().size_full().bg(t.chrome).px(8).pt(4).pb(8).text_size(13)
         .when(collapsed, el => el.px(0).items_center())
         .child(h_flex().gap(2).items_center()
           .child(row("settings", "settings", "Settings", false, () => run("app.settings")).when(!collapsed, el => el.flex_1())

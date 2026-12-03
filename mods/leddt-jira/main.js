@@ -3,7 +3,10 @@
 // Asks the twg CLI (already signed in to Atlassian), so the mod holds no token.
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex } from "gpui-base";
-import { theme, exec, panes } from "herdr";
+import { theme, exec, panes, props } from "herdr";
+
+// `bare` (layout props), as for the shipped Files and Changes: no card, the layout's surface shows through.
+const isBare = () => props()?.bare === true;
 import { ACTIONS, FALLBACK_AGENT, installedAgents, visibleAgents, writePrompt } from "./agent.js";
 
 // Open issues, and the ones closed in the last 7 days.
@@ -341,9 +344,12 @@ export default class Jira extends View {
     const total = this.issues?.length;
     const shown = this.issues?.filter(i => this.passes(i)).length;
     const count = total == null ? null : shown === total ? String(total) : `${shown} / ${total}`;
-    // Same header as the shipped Files and Changes panels: 42px, title, a bordered count.
-    return h_flex().h(42).flex_none().px(14).gap(8).items_center().border_b(1).border_color(t.border)
-      .child(div().font_semibold().child("Mes tâches"))
+    // Same header as the shipped Files and Changes panels: 42px (32 bare), title, a bordered count.
+    const bare = isBare();
+    return h_flex().h(bare ? 32 : 42).flex_none().px(14).gap(8).items_center()
+      .when(bare, el => el.text_size(12.5))
+      .when(!bare, el => el.border_b(1).border_color(t.border))
+      .child((bare ? div().font_medium() : div().font_semibold()).child("Mes tâches"))
       .when(count != null, el => el.child(div().px(5).py(1).rounded(4).border_1().border_color(t.border)
         .text_size(10).text_color(t.muted).child(count)))
       .child(div().flex_1())
@@ -674,8 +680,8 @@ export default class Jira extends View {
     const cancelDrag = cx => { if (this.drag) { this.drag = this.dragOver = this.ghost = null; cx.notify(); } };
     const g = this.ghost;
     // A card like the shipped Files and Changes panels: rounded, bordered, the terminals' background.
-    return v_flex().id("root").relative().size_full().min_h(0).rounded(10).overflow_hidden()
-      .bg(t.background).border_1().border_color(t.border).text_color(t.foreground).text_size(13)
+    return v_flex().id("root").relative().size_full().min_h(0).overflow_hidden().text_color(t.foreground).text_size(13)
+      .when(!isBare(), el => el.rounded(10).bg(t.background).border_1().border_color(t.border))
       .on_mouse_up("left", (_e, cx) => cancelDrag(cx))
       .on_hover((hovered, cx) => { if (!hovered) cancelDrag(cx); })
       // While dragging (only then: each move redraws), the ghost follows the pointer.

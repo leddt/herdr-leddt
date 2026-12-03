@@ -9,25 +9,33 @@ Mods kept in another repo (a private one, say) can sit in the same Herdr home an
 
 ## Layout: `layouts/leddt.json`
 
-A clone of the shipped `main` layout as it was in Herdr 0.1.18, before 0.1.19's new look (built on `sheet-side`, `sheet-tabs` and `sheet-pane`). The mods it uses (`spaces`, `agents`, `tabs`, `pane`, `workspace-chrome`, `workspace-status`) are still shipped for personal layouts. Its structure, sizes and look are unchanged. The only differences from that `main` are:
+Built on the shipped `main` layout of Herdr 0.1.19 and its look: the sidebar and the tab row sit on the `chrome` background, and the panes and the right panel share one `sheet`, a row with rounded corners (`corners`, 11px) on the terminals' background. The active tab joins the sheet, and a pane's header takes the color of a full-screen program's own background (`program_background`), so tab, header and program read as one surface. Panes are split by a 1px line inside the sheet; unfocused ones fade a little (`veil: 0.15`), and a lone pane has no focus line (`focus_lone: false`). The right panel's blocks get `bare: true`: no card of their own, the sheet shows through. Where it differs from `main`:
 
-| Block | `main` (0.1.18) | `leddt` |
+| Block | `main` (0.1.19) | `leddt` |
 |---|---|---|
-| Sidebar spaces list (`spaces`) | `spaces` | `leddt-spaces` |
-| Sidebar agents list (`agents`) | `agents` | `leddt-agents` |
-| Tab bar (`tabs`) | `tabs` | `leddt-tabs` |
-| Pane header | `pane` | `leddt-pane` |
+| Brand row (`brand`) | `sheet-side` (`top`) | `workspace-chrome` |
+| Sidebar spaces list (`spaces`) | `sheet-side` (`spaces`) | `leddt-spaces` |
+| Sidebar agents list (`agents`) | `sheet-side` (`agents`) | `leddt-agents` |
+| Above the sidebar footer | — | **new** `leddt-usage` block (52px) |
+| Sidebar footer (`sidebar-footer`) | `sheet-side` (`foot`) | `leddt-chrome` (69px) |
+| Tab bar (`tabs`) | `sheet-tabs` | `leddt-tabs` |
+| Pane header | `sheet-pane` | `leddt-pane` |
 | Right panel, Files (`files`) | `files` | `leddt-files` |
 | Right panel, Changes (`changes`) | `changes` | `leddt-changes` |
 | Right panel, Branches (`branches`) | — | **new** `leddt-branches` block in the `panel-body` stack |
 | Right panel, Jira (`jira`) | — | **new** `leddt-jira` block in the `panel-body` stack |
-| Under the panes, above the status bar | — | **new** `leddt-command` block (`command`, 32px) |
-| Status bar | `status` block | `status-row`: a **new** `leddt-usage` block (370px) at the left, then `workspace-status` |
-| Sidebar footer (`sidebar-footer`) | `workspace-chrome` | `leddt-chrome` |
+| Under the sheet (`command-row`) | the 8px `work-bottom` margin | **new** `leddt-command` block (32px, 6px above and below, 8px on the right as the sheet) |
 
-The root also has a 1px `border` border around the whole window.
+The root also has a 1px `border` around the whole window, and keeps its own `terminal_padding` (14 × 12).
 
-Everything else (`workspace-chrome` for the brand row, `workspace-status`) is still the shipped mod. The layout also names `leddt-files` in `link_handlers`, for Ctrl-clicks on Markdown files and images in terminals.
+Options, in Settings › Look while the layout is shown (saved in `settings.json` under `layouts.leddt`):
+
+- **Pane gaps** (Off, 4, 8, 12; Off by default): the same as `main`'s. With a gap, panes and the right panel become separate rounded cards on `chrome`.
+- **Command bar** (on by default): shows `command-row`; off, the 8px `work-bottom` margin takes its place.
+
+`main`'s Sidebar button, Space marks and Helpers options belong to `sheet-side`, so they aren't offered.
+
+The brand row is still the shipped `workspace-chrome`, and `workspace-status` is gone, as in `main`. The layout also names `leddt-files` in `link_handlers`, for Ctrl-clicks on Markdown files and images in terminals.
 
 A mod pane, like `leddt-review`'s Findings, has no folder of its own. When one is focused, Files, Changes, the "New Split Tab" button and the pane header's split buttons use the folder of the first terminal in its tab instead of falling back to the space's. A mod pane can also name its own folder in the shared value `leddt.pane-folders` (`{ [pane]: folder }`), which comes before its tab's terminal. Herdr's own tab creation (the terminal and agent buttons, the ⋯ menu, shortcuts) still starts in the space's folder.
 
@@ -49,10 +57,12 @@ A mod pane, like `leddt-review`'s Findings, has no folder of its own. When one i
 - **Rename a Claude session:** double-click a Claude row to open a dialog that sends `/rename <name>` to the session.
 - **Done button** (✓, on hover, Claude rows only): replaces the agent's pane with a fresh Claude Code in the same place and folder. It splits a new pane running `claude` off the old one, then closes the old one, which ends its Claude (the session stays on disk: get it back with `/resume`). The swap is instant; Claude takes a second or two to start. It doesn't send `/clear`: hc holds typed keys for about 3 s after a person types, and Herdr has no other way to type into a terminal.
 - **Alt+click to mark unread:** Alt+click an idle agent's row (in the rail too) to show it as done again (the dot, and the Done section when sorted by priority) until you look at it: its pane gets the focus (if it had the focus when marked: once it loses it and gets it back), or the agent starts working or needs you. Alt+click a marked row to unmark it. Herdr has no command to make an agent unread, so only this list shows it, not the tabs, spaces or attention sounds. Marks are in the shared value `leddt-agents.unread` (`{ [address]: { focused } }`); a mark goes with its terminal.
+- **Count in the heading**, as `sheet-side` does now that there's no status row: "Agents 7", plus "2 need you" in red when sorted by space (by priority, the Needs you section says it).
 - The sort menu popup opens from `leddt-agents`.
 
 ### `leddt-pane` (from `pane`)
 
+- **The new look's header**, as `sheet-pane`: no line under it, the folder followed by its git branch (`~/code/x · main`), the name and icon dimmed in unfocused panes. Under a full-screen program that paints its own background, the header takes that color (`program_background` on the layout's header) and black or white ink, whichever reads better, for everything on it (`programInk`, copied from `sheet-pane`).
 - **CPU and memory** at the right of the header (before the context chip), for every terminal on this machine: the CPU % and memory of the terminal's process and all its descendants (the shell, the program it runs, that program's children). The CPU is a share of one core, averaged since the last reading, so it can go above 100%, and it's brighter from 50%; the tooltip adds the share of the whole machine and the number of processes. `stats.js` (new) reads the process table once every 5s for all headers (`Get-CimInstance Win32_Process` on Windows, about 0.4s of one core each time; `ps` elsewhere), and only while a pane's tab is on screen. The CPU shows from the second reading. Click it to open the `leddt-procs` popover with the breakdown by process.
 
 These only show for panes running Claude Code:
@@ -65,6 +75,7 @@ The header shows a pane's own name (Rename in the pane menu, or `pane.rename`) f
 
 ### `leddt-tabs` (from `tabs`)
 
+- **The new look's tabs**, as `sheet-tabs`: tabs sit on the row's bottom edge, rounded on top; the active one has the sheet's color (a full-screen program's own background when it fills the sheet, with matching ink) and two small curves (`foot-left.svg`, `foot-right.svg`, from `sheet-tabs`) that join it to the sheet. A zoomed tab shows the unzoom icon. The buttons line up with the tabs. With the sidebar hidden, it shows the `sheet-left-margin` block, so the sheet doesn't touch the window's edge.
 - **Four new-tab buttons instead of "+"**: a terminal tab (`tab.new`; its tooltip shows the key bound to it), a tab running the most used agent (the first installed one in `knownAgents()`, Claude if none; its icon shows which), unnamed as in Herdr's new-tab menu since 0.1.19, so it follows the program and shows the shell again once the agent exits, "New Split Tab" (the pane header's split-right icon: an unnamed tab running that same agent with a shell split to its right, both in the space's current folder; `split.js`), and "⋯", which opens Herdr's new-tab menu. The agent list is shared with `new-menu` (`new-menu.agents`) and asked for again at most once a minute per machine.
 - **Panel buttons from the layout:** after Files and Changes, one button per block of the `panel-body` stack whose props have `panel: { label, icon }` (Branches and Jira here), shown once its mod's `main.js` is found in the Herdr home (checked again every 30s while it's missing, so a mod added later gets its button). These aren't among the welcome screen's `workspace.panels`, so they're always offered, and they're remembered per space like the others.
 
@@ -83,6 +94,7 @@ The header shows a pane's own name (Rename in the pane menu, or `pane.rename`) f
 
 ### `leddt-changes` (from `changes`)
 
+- **`bare`** in the block's props, as in the shipped `changes` since 0.1.19 (also in `leddt-files`, `leddt-branches` and `leddt-jira`): no border, rounded corners or background, a 32px header without a line under it.
 - **Folder of a mod pane:** see the note under the layout.
 - **Double-click a file** to see all of it in the Files panel (`leddt-files`), which the panel switches to. The first click still opens its diff here.
 - **Tree view:** a button at the right of the header switches the file list between the flat list and a tree of folders. In the tree, folders come first, then files, both by name. A folder with only one subfolder and no files shares its row (`src/app/components`). Each folder shows its files' +/− totals; click it to fold, and a folded folder also shows how many files it holds. The view is remembered (the mod's `localStorage`); folds last until Herdr restarts. Its icons (`list`, `list-tree`, and the chevrons and folder copied from `leddt-files`) are in the mod's folder.
@@ -96,7 +108,7 @@ Shortcut hints are written as the shipped `menu` writes them since 0.1.19 (`Ctrl
 
 ### `leddt-chrome` (from `workspace-chrome`)
 
-- **Keyboard shortcuts button** in the sidebar footer, right of Settings: a keyboard icon that opens Herdr's shortcuts overlay (`app.help`). Its tooltip shows the key bound to it in `keys.json` (Ctrl+? here). It's hidden when the sidebar is the narrow rail, which has no room for it; the key still works. Its `keyboard.svg` is in the mod's folder. Only the footer block uses this clone; the brand row stays on the shipped mod.
+- **Keyboard shortcuts button** in the sidebar footer, right of Settings: a keyboard icon that opens Herdr's shortcuts overlay (`app.help`). Its tooltip shows the key bound to it in `keys.json` (Ctrl+? here). It's hidden when the sidebar is the narrow rail, which has no room for it; the key still works. Its `keyboard.svg` is in the mod's folder. Only the footer block uses this clone; the brand row stays on the shipped mod. The footer has no line above it: `leddt-usage`, just above, draws the one that ends the lists.
 
 The icon paths in the five clones that have their own icons point at their own folder instead of the shipped mod's.
 
@@ -104,7 +116,7 @@ The icon paths in the five clones that have their own icons point at their own f
 
 ### `leddt-usage`
 
-One line at the left of the status bar with two small meters showing Claude plan usage: **5h** (session) and **Week**, each with its % and the time until it resets. It reads the OAuth token from `~/.claude/.credentials.json`, calls `api.anthropic.com/api/oauth/usage`, and refreshes every 5 minutes (click it to refresh now, at most once every 30 seconds). An error replaces the meters, except a 429 (rate limit): the last values stay, and it waits for `Retry-After` or a doubling backoff (5 minutes up to 1 hour) before asking again.
+Two lines at the bottom of the sidebar, above its footer, with a hairline above them, showing Claude plan usage: **5h** (session) and **Week**, each with a meter as wide as the sidebar allows, its % and the time until it resets. On the narrow rail, only the two percentages show (coloured from 70%), with the details in their tooltips. It reads the OAuth token from `~/.claude/.credentials.json`, calls `api.anthropic.com/api/oauth/usage`, and refreshes every 5 minutes (click it to refresh now, at most once every 30 seconds). An error replaces the meters, except a 429 (rate limit): the last values stay, and it waits for `Retry-After` or a doubling backoff (5 minutes up to 1 hour) before asking again.
 
 ### `leddt-context`
 
@@ -190,7 +202,7 @@ A pane that shows an image file, opened from the eye button in `leddt-files`. It
 
 ### `leddt-command`
 
-A full-width command line between the panes and the status bar, with only a top border. It starts with a terminal icon and the folder the command will run in, then `>`, so it doesn't read as an agent's prompt. Type a command and press Enter: a new terminal opens below the focused pane of the shown tab (its first pane when the focus is elsewhere), in that pane's folder (for a mod pane, the tab's first terminal's), and runs it. The terminal is named after the command and stays at a shell prompt when the command ends: on Windows, PowerShell 7 (`pwsh -NoExit -Command`, or Windows PowerShell when `pwsh` isn't installed); elsewhere and on other machines, `$SHELL -ic`, then an interactive `$SHELL`. Up/Down go through the last 100 commands (the mod's `localStorage`), Esc clears the field.
+A command line under the sheet, a rounded bar (11px, as the sheet) with a border that turns to the accent while it has the keyboard. The layout's Command bar option hides it. It starts with a terminal icon and the folder the command will run in, then `>`, so it doesn't read as an agent's prompt. Type a command and press Enter: a new terminal opens below the focused pane of the shown tab (its first pane when the focus is elsewhere), in that pane's folder (for a mod pane, the tab's first terminal's), and runs it. The terminal is named after the command and stays at a shell prompt when the command ends: on Windows, PowerShell 7 (`pwsh -NoExit -Command`, or Windows PowerShell when `pwsh` isn't installed); elsewhere and on other machines, `$SHELL -ic`, then an interactive `$SHELL`. Up/Down go through the last 100 commands (the mod's `localStorage`), Esc clears the field.
 
 ## Theme: `themes/leddt-solarized-light.json`
 

@@ -532,7 +532,14 @@ export default class Agents extends View {
             .flex_none()
             .items_center()
             .justify_between()
-            .child(div().text_size(11.5).font_medium().text_color(t.dim).child("Agents"))
+            // "Agents 12": there's no status row to count them. Grouped by space, no "Needs you"
+            // section says how many need you, so the heading does (as the shipped sheet-side).
+            .child(h_flex().gap(6).items_center().text_size(11.5).font_medium().text_color(t.dim).child("Agents")
+              .when(raw.length > 0, (el) => el.child(div().opacity(0.8).child(String(raw.length))))
+              .when(!byPriority && raw.some((a) => a.status === "blocked"), (el) => {
+                const needs = raw.filter((a) => a.status === "blocked").length;
+                return el.child(div().text_color(t.blocked).child(`${needs} ${needs === 1 ? "needs" : "need"} you`));
+              }))
             .child(
               div()
                 .id("ag-sort")
