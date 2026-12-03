@@ -111,6 +111,7 @@ function location() {
   return { cwd: pane?.cwd || modCwd || tabCwd || f?.cwd || space?.folder, on, space: space?.id };
 }
 const key = () => JSON.stringify(location());
+const under = (root, path) => `${root.endsWith("/") ? root : root + "/"}${path}`;
 // Opens the folder Files is showing in Zed (its git repo root when inside one).
 async function openInZed(folder) {
   try {
@@ -184,7 +185,7 @@ async function directory(path, on) {
     const result = JSON.parse(r.stdout || "[]");
     return Array.isArray(result) ? result : [result];
   };
-  if (!on && window()?.platform === "windows") return windowsDirectory();
+  if (!on && window()?.platform === "windows" && !settings()?.wsl) return windowsDirectory();
   const script = 'n=0; for p in "$1"/* "$1"/.[!.]* "$1"/..?*; do [ -e "$p" ] || [ -L "$p" ] || continue; name=${p##*/}; [ "$name" = .git ] && continue; if [ -d "$p" ]; then kind=d; else kind=f; fi; printf "%s\\0%s\\0" "$kind" "$name"; n=$((n+1)); [ "$n" -gt 500 ] && break; done; test -d "$1"';
   let r;
   try { r = await exec("sh", ["-c", script, "files", path], { on }); }
@@ -247,7 +248,7 @@ export default class Files extends View {
 
   async loadFolder(path, context) {
     const { on, cwd: root } = context;
-    const entries = await directory(path ? `${root}/${path}` : root, on);
+    const entries = await directory(path ? under(root, path) : root, on);
     if (!this.current(context) || (path && !this.folders.has(path))) return;
     const used = [...this.entries.entries()].filter(([p]) => p !== path).reduce((n, [, e]) => n + e.length, 0);
     this.entries.set(path, entries.slice(0, Math.max(0, Math.min(PER_FOLDER, TOTAL - used))).sort((a, b) => Number(b.dir) - Number(a.dir) || a.name.localeCompare(b.name)));
@@ -312,7 +313,7 @@ export default class Files extends View {
           if (request.urgent && request.after > started) context.catchUp = true;
           if (status?.code === 0) for (const entry of status.stdout.split("\0").filter(Boolean).slice(0, TOTAL)) {
             const xy = entry.slice(0, 2);
-            marks[`${root}/${entry.slice(3)}`] = xy === "??" || xy.includes("A") ? "A" : xy.includes("U") ? "U" : xy.includes("D") ? "D" : "M";
+            marks[under(root, entry.slice(3))] = xy === "??" || xy.includes("A") ? "A" : xy.includes("U") ? "U" : xy.includes("D") ? "D" : "M";
           }
         } else {
           context.watchAt = Date.now();
@@ -356,7 +357,7 @@ export default class Files extends View {
     if (isImage(path) && !on) { this.imageWant = null; return this.loadImage(cx); }
     cx.spawn(async cx => {
       try {
-        const text = await readTextFile(`${root}/${path}`, { on });
+        const text = await readTextFile(under(root, path), { on });
         if (this.file !== path || !this.current(context)) return;
         if (text === null) { this.fileError = "This file is no longer available"; return; }
         if (text.includes("\0")) { this.fileError = "Binary file · no text preview"; return; }
@@ -379,7 +380,7 @@ export default class Files extends View {
     this.imageWant = want;
     cx.spawn(async cx => {
       try {
-        const file = `${this.root}/${path}`, key = hash(file), ext = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ?? "img";
+        const file = under(this.root, path), key = hash(file), ext = /\.([a-z0-9]+)$/i.exec(path)?.[1]?.toLowerCase() ?? "img";
         const text = svg ? await readTextFile(file) : null;
         if (svg && text === null) throw new Error("this file is no longer available");
         const src = await imageCopy(key, file, ext, text, W, H);
@@ -395,7 +396,7 @@ export default class Files extends View {
     const sample = {};
     for (const [prefix, list] of this.entries) for (const entry of list) {
       const ext = !entry.dir && extension(entry.name);
-      if (ext && !this.apps.has(ext) && !this.looking.has(ext) && !sample[ext]) sample[ext] = `${this.root}/${prefix ? prefix + "/" : ""}${entry.name}`;
+      if (ext && !this.apps.has(ext) && !this.looking.has(ext) && !sample[ext]) sample[ext] = under(this.root, prefix ? `${prefix}/${entry.name}` : entry.name);
     }
     const exts = Object.keys(sample);
     if (!exts.length) return;
@@ -414,7 +415,7 @@ export default class Files extends View {
       .on_click((e, cx) => {
         cx.stop_propagation();
         const m = e.modifiers ?? {};
-        const file = `${this.root}/${path}`, on = this.on, folder = this.root, mode = m.shift ? "tab" : m.control || m.platform ? "pane" : "reuse";
+        const file = under(this.root, path), on = this.on, folder = this.root, mode = m.shift ? "tab" : m.control || m.platform ? "pane" : "reuse";
         cx.spawn(async (cx) => preview(file, on, folder, mode, (ms) => cx.sleep(ms)));
       })
       .child(svg("mods/leddt-files/eye.svg").size(14));
@@ -424,7 +425,7 @@ export default class Files extends View {
     if (out.length >= TOTAL || depth > 40) return out;
     for (const entry of this.entries.get(prefix) ?? []) {
       if (out.length >= TOTAL) break;
-      const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[`${this.root}/${path}`];
+      const path = prefix ? `${prefix}/${entry.name}` : entry.name, open = this.folders.has(path), mark = this.marks[under(this.root, path)];
       const app = this.hovered === path && !this.on && !entry.dir ? this.apps.get(extension(entry.name)) : null;
       out.push(h_flex().id(`file-${path}`).h(28).flex_none().pl(8 + depth * 18).pr(8).gap(7).items_center().rounded(7).cursor_pointer().hover(s => s.bg(t.hover))
         .on_hover((on, cx) => {
@@ -440,7 +441,7 @@ export default class Files extends View {
         .when(Boolean(app), el => el.child(div().id(`file-open-${path}`).flex_none().p(3).rounded(5)
           .text_color(t.muted).cursor_pointer().hover(s => s.bg(t.background).text_color(t.foreground))
           .tooltip(`Open with ${app.name}`)
-          .on_click((_e, cx) => { cx.stop_propagation(); openWithDefault(`${this.root}/${path}`); })
+          .on_click((_e, cx) => { cx.stop_propagation(); openWithDefault(under(this.root, path)); })
           .child(app.icon ? image(app.icon).size(14) : svg("mods/leddt-files/open-external.svg").size(13))))
         .when(Boolean(mark), el => el.child(div().text_size(11).text_color(mark === "A" ? t.ansi2 : mark === "D" || mark === "U" ? t.ansi1 : t.blocked).child(mark))));
       if (entry.dir && open) this.rows(path, depth + 1, out, t);

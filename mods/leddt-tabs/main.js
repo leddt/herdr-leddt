@@ -1,7 +1,57 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, knownAgents, readTextFile, appHome } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, knownAgents, readTextFile, appHome, keys } from "herdr";
 import { newSplitTab } from "./split.js";
+
+function formatShortcut(keys, mac) {
+  const labels = mac
+    ? { control: "⌃", alt: "⌥", shift: "⇧", platform: "⌘", function: "Fn" }
+    : { control: "Ctrl", alt: "Alt", shift: "⇧", platform: "Super", function: "Fn" };
+  const modifier = new Map([
+    ["ctrl", "control"], ["alt", "alt"], ["shift", "shift"], ["fn", "function"],
+    ["cmd", "platform"], ["super", "platform"], ["win", "platform"],
+    ["secondary", mac ? "platform" : "control"],
+  ]);
+  const keyLabels = new Map([...Object.entries(labels), ["escape", "Esc"], ["pageup", "Page Up"], ["pagedown", "Page Down"]]);
+  const lowerAscii = text => text.replace(/[A-Z]/g, letter => letter.toLowerCase());
+
+  return (keys ?? "").split(/\p{White_Space}+/u).filter(Boolean).map(stroke => {
+    const parts = stroke.split("-");
+    const held = new Set();
+    let key;
+    for (let i = 0; i < parts.length; i++) {
+      const part = parts[i];
+      const lower = lowerAscii(part);
+      const mod = modifier.get(lower);
+      if (mod) {
+        held.add(mod);
+      } else if (i === parts.length - 1) {
+        if (/^[A-Z]$/.test(part)) held.add("shift");
+        key = lower;
+      } else if (parts[i + 1] === "" && stroke.endsWith("-")) {
+        key = "-";
+        break;
+      } else if (parts[i + 1].length > 1 && parts[i + 1].startsWith(">")) {
+        key = part;
+        i++;
+      } else {
+        return stroke;
+      }
+    }
+    // A modifier-only stroke presses the first held key in GPUI's priority order.
+    if (key === undefined) {
+      key = ["shift", "control", "alt", "platform", "function"].find(mod => held.has(mod));
+      if (key === undefined) return stroke;
+      held.delete(key);
+    }
+    const first = [...key][0] ?? "";
+    const label = keyLabels.get(key) ?? first.toUpperCase() + key.slice(first.length);
+    return [...Object.keys(labels).filter(mod => held.has(mod)).map(mod => labels[mod]), label].join(mac ? "" : " ");
+  }).join(", ");
+}
+
+// The key bound to a global command, as the shipped menus show it.
+const shortcut = (name) => formatShortcut(keys().find((b) => b.section === "global" && b.action === name)?.keys, window()?.platform === "macos");
 
 // The agents each machine last reported, shared with new-menu (it writes the same key).
 const KNOWN = "new-menu.agents";
@@ -196,9 +246,9 @@ export default class Tabs extends View {
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(h_flex().flex_none().items_center().rounded(7).border(1).border_color(t.border)
-        .child(button("tab-new-terminal", svg("icons/shell.svg").size(14), () => run("tab.new", { space: space?.id })).tooltip("New terminal tab (Ctrl+Shift+T)"))
+        .child(button("tab-new-terminal", svg("icons/shell.svg").size(14), () => run("tab.new", { space: space?.id })).tooltip(shortcut("tab.new") ? `New terminal tab (${shortcut("tab.new")})` : "New terminal tab"))
         .child(button("tab-new-agent", agent.tint ? svg(agent.icon).size(14) : image(agent.icon).size(14),
-          () => run("tab.new", { name: agent.name, space: space?.id, argv: agent.run })).tooltip(`New ${agent.name} tab`))
+          () => run("tab.new", { space: space?.id, argv: agent.run })).tooltip(`New ${agent.name} tab`))
         .child(button("tab-leddt-split", svg("mods/pane/split-right.svg").size(14),
           (_e, cx) => { if (space) cx.spawn(cx => newSplitTab(cx, space.id, agent)); })
           .tooltip(`New Split Tab: ${agent.name} with a terminal beside it`))

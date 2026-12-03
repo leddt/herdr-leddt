@@ -60,6 +60,7 @@ function location() {
   return { cwd: pane?.cwd || modCwd || tabCwd || f?.cwd || space?.folder, on };
 }
 const key = () => JSON.stringify(location());
+const under = (root, path) => `${root.endsWith("/") ? root : root + "/"}${path}`;
 // Reads write nothing under .git (no index refresh or lock, no fsmonitor cookie):
 // the folder watch would see it, and every refresh would start the next one.
 const READ = ["--no-optional-locks", "-c", "core.fsmonitor=false", "-c", "diff.autoRefreshIndex=false"];
@@ -276,7 +277,7 @@ export default class Changes extends View {
     if (!file) return;
     let lines;
     if (file.fresh || (!this.hasHead && file.status === "A")) {
-      const text = await readTextFile(`${root}/${path}`, { on }).catch(() => null);
+      const text = await readTextFile(under(root, path), { on }).catch(() => null);
       if (text === null) lines = ["Cannot preview this file (binary, too large, or unreadable)"];
       else if (text.includes("\0")) lines = ["Binary file · no text diff"];
       else {
@@ -331,7 +332,7 @@ export default class Changes extends View {
   clickFile(e, path, cx) {
     if (e.click_count !== 2) return this.pick(path, cx);
     if (!this.root) return;
-    setShared(OPEN_IN_FILES, { path: `${this.root}/${path}`, on: this.on ?? null, at: Date.now() });
+    setShared(OPEN_IN_FILES, { path: under(this.root, path), on: this.on ?? null, at: Date.now() });
     run("layout.select", { stack: "panel-body", child: "files" });
     run("layout.show", { id: "panel" });
   }

@@ -1,7 +1,7 @@
 # herdr-leddt
 
 My customizations to the [Herdr app](https://gpui-kit.com): a layout, a set of mods and a light theme, all under the `leddt` name.
-They're up to date with Herdr 0.1.18: the cloned mods have the shipped changes from 0.1.14 through 0.1.18. The layout and seven of the mods are clones of shipped ones, and the other mods and the theme are new.
+They're up to date with Herdr 0.1.19: the cloned mods have the shipped changes from 0.1.14 through 0.1.19. The layout and seven of the mods are clones of shipped ones, and the other mods and the theme are new.
 
 Edit them in `~/.config/herdr-app`, or `$HERDR_APP_HOME` when it's set (live reload works there), then run `./sync.sh` to copy them here. The script needs `rsync`, which Git Bash on Windows doesn't include, and `node`.
 
@@ -9,9 +9,9 @@ Mods kept in another repo (a private one, say) can sit in the same Herdr home an
 
 ## Layout: `layouts/leddt.json`
 
-A clone of the shipped `main` layout. Its structure, sizes and look are unchanged. The only differences are:
+A clone of the shipped `main` layout as it was in Herdr 0.1.18, before 0.1.19's new look (built on `sheet-side`, `sheet-tabs` and `sheet-pane`). The mods it uses (`spaces`, `agents`, `tabs`, `pane`, `workspace-chrome`, `workspace-status`) are still shipped for personal layouts. Its structure, sizes and look are unchanged. The only differences from that `main` are:
 
-| Block | `main` | `leddt` |
+| Block | `main` (0.1.18) | `leddt` |
 |---|---|---|
 | Sidebar spaces list (`spaces`) | `spaces` | `leddt-spaces` |
 | Sidebar agents list (`agents`) | `agents` | `leddt-agents` |
@@ -65,7 +65,7 @@ The header shows a pane's own name (Rename in the pane menu, or `pane.rename`) f
 
 ### `leddt-tabs` (from `tabs`)
 
-- **Four new-tab buttons instead of "+"**: a terminal tab (`tab.new`, like Ctrl+Shift+T), a tab running the most used agent (the first installed one in `knownAgents()`, Claude if none; its icon shows which), "New Split Tab" (the pane header's split-right icon: an unnamed tab running that same agent with a shell split to its right, both in the space's current folder; `split.js`), and "⋯", which opens Herdr's new-tab menu. The agent list is shared with `new-menu` (`new-menu.agents`) and asked for again at most once a minute per machine.
+- **Four new-tab buttons instead of "+"**: a terminal tab (`tab.new`; its tooltip shows the key bound to it), a tab running the most used agent (the first installed one in `knownAgents()`, Claude if none; its icon shows which), unnamed as in Herdr's new-tab menu since 0.1.19, so it follows the program and shows the shell again once the agent exits, "New Split Tab" (the pane header's split-right icon: an unnamed tab running that same agent with a shell split to its right, both in the space's current folder; `split.js`), and "⋯", which opens Herdr's new-tab menu. The agent list is shared with `new-menu` (`new-menu.agents`) and asked for again at most once a minute per machine.
 - **Panel buttons from the layout:** after Files and Changes, one button per block of the `panel-body` stack whose props have `panel: { label, icon }` (Branches and Jira here), shown once its mod's `main.js` is found in the Herdr home (checked again every 30s while it's missing, so a mod added later gets its button). These aren't among the welcome screen's `workspace.panels`, so they're always offered, and they're remembered per space like the others.
 
 ### `leddt-files` (from `files`)
@@ -92,7 +92,7 @@ The header shows a pane's own name (Rename in the pane menu, or `pane.rename`) f
 - **Icon items** in a space's menu, opened only from `leddt-spaces`: **Choose icon…**, plus **Use project icon** and **Use letter avatar** when they would change something. They have their own `image.svg` icon.
 - **Group…** in a space's menu (`leddt-spaces.group:<space>`), which opens `leddt-spaces`' group popup.
 
-Tab and terminal menus still use the shipped `menu`.
+Shortcut hints are written as the shipped `menu` writes them since 0.1.19 (`Ctrl ⇧ T`, `⌘⇧T` on macOS). Tab and terminal menus still use the shipped `menu`.
 
 ### `leddt-chrome` (from `workspace-chrome`)
 
