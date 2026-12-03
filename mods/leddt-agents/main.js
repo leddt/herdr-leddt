@@ -105,9 +105,27 @@ function icon(p, size, color) {
   return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
 }
 
+// Keep the whole leading emoji (as leddt-spaces and the shipped sheet-side).
+const EMOJI = /^(?:[#*0-9]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|(?:\p{Emoji_Presentation}|(?=[\u{1F000}-\u{1FFFF}])\p{Extended_Pictographic}|\p{Extended_Pictographic}(?=\uFE0F)|\p{Emoji_Modifier_Base}(?=\p{Emoji_Modifier}))\uFE0F?[\p{Emoji_Modifier}\u{E0020}-\u{E007F}]*(?:\u200D\p{Extended_Pictographic}\uFE0F?\p{Emoji_Modifier}?)*)(?![\p{Grapheme_Extend}\p{Emoji_Modifier}\u200D])/u;
+
+// The layout's Space marks option set to Color: the agent's icon, with its space's mark on the
+// corner as leddt-spaces draws it in that mode (a dot of the space's theme color, or the name's
+// leading emoji), cut out of the icon by the sidebar's color.
+function colorBadge(a, t) {
+  const pic = icon(a.program, 18, t.foreground) ?? div().size(18);
+  const color = (shared("space.colors") ?? {})[a.space] ?? "ansi6";
+  const emoji = EMOJI.exec(spaces().find((s) => s.id === a.space)?.name ?? "")?.[0];
+  const mark = emoji ? div().text_size(9).line_height("10px").child(emoji)
+    : div().size(7).rounded(2).bg(color.startsWith("#") ? color : t[color] ?? t.ansi6);
+  return div().relative().w(24).h(23).flex_none().child(pic)
+    .child(div().absolute().right(0).bottom(0).p(2).rounded(4).bg(t.chrome).child(mark));
+}
+
 // The agent's space avatar (published by leddt-spaces) with the agent's icon on its
 // corner, cut out of the avatar by the sidebar's color; without one, the agent's icon alone.
+// With the Space marks option set to Color, colorBadge instead.
 function badge(a, t) {
+  if (layoutOptions().space_marks === "color") return colorBadge(a, t);
   const av = (shared("leddt-spaces.avatars") ?? {})[a.space];
   if (!av) return icon(a.program, 16, t.foreground);
   const space = av.icon
