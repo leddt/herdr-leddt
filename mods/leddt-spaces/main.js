@@ -7,7 +7,7 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, InputState, Input } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, home, appHome, nextCommand, props, closeOverlay } from "herdr";
+import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, layoutOptions, home, appHome, nextCommand, props, closeOverlay } from "herdr";
 import * as fs from "fs/promises";
 
 function find(node, id) {
@@ -265,6 +265,11 @@ function spaceAvatar(name) {
 // What a stored color name looks like on an avatar (the same in every mod
 // that draws space avatars): one strong color per hue, light and dark alike.
 const MARK = { ansi6: "#22a99a", ansi3: "#e3814f", ansi4: "#5b8def", ansi5: "#8b7cf6", ansi2: "#3fae6a", ansi1: "#d9649a" };
+
+// The layout's Space marks option: "letter" shows the avatar (project icon, else the letter on its
+// color); "color", as the shipped sheet-side, a dot of the theme color, or the name's leading emoji.
+const avatarsOn = () => layoutOptions().space_marks !== "color";
+const dotFill = (t, color) => color.startsWith("#") ? color : t[color] ?? t.ansi6;
 
 // Groups of spaces, made from a space's menu (Group…) or the folder button in the
 // header: { list: [{ id, name }], of: { [space]: group } }. A worktree under its
@@ -1008,7 +1013,12 @@ export default class Spaces extends View {
     const pr = g?.branch ? this.prs[g.repo]?.[g.branch] : null;
     const src = this.iconSource(w, g);
     const icon = src ? this.icons[src.key] : null;
-    const avatar = icon
+    const avatars = avatarsOn();
+    const emoji = avatars ? null : EMOJI.exec(w.name)?.[0];
+    const avatar = !avatars
+      ? h_flex().w(18).flex_none().items_center().justify_center()
+        .child(emoji ? div().text_size(13).child(emoji) : div().size(9).rounded(3).bg(dotFill(t, color)))
+      : icon
       ? image(icon).size(18).flex_none().rounded(4)
       : h_flex().size(18).flex_none().rounded(5).bg(fill).items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name));
     return v_flex()
@@ -1064,13 +1074,26 @@ export default class Spaces extends View {
           .when(!tree, el => el.child(avatar))
           .child(v_flex().flex_1().min_w(0).gap(1)
             .child(h_flex().min_w(0).gap(6).items_center()
-              .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(w.name))
+              .child(div().flex_1().min_w(0).truncate().text_color(t.foreground).child(emoji && !tree ? w.name.slice(emoji.length).trimStart() : w.name))
               .when(Boolean(pr), el => el.child(this.prChip(w, pr, t))))
             .child(this.subline(g, cwd, t))),
       );
   }
 
-  compact({ w, i }, t) {
+  // On the rail, the same mark as the open list (the dot a size up), so a folded space is still recognised.
+  compact({ w, i, g }, t) {
+    const color = (shared("space.colors") ?? {})[w.id] ?? "ansi6";
+    const emoji = EMOJI.exec(w.name)?.[0];
+    let mark;
+    if (avatarsOn()) {
+      const src = this.iconSource(w, g);
+      const icon = src ? this.icons[src.key] : null;
+      mark = icon ? image(icon).size(18).flex_none().rounded(4)
+        : h_flex().size(18).flex_none().rounded(5).bg(color.startsWith("#") ? color : (MARK[color] ?? t[color]))
+          .items_center().justify_center().text_size(10.5).font_bold().text_color("#ffffff").child(spaceAvatar(w.name));
+    } else {
+      mark = emoji ? div().text_size(14).child(emoji) : div().size(12).rounded(4).bg(dotFill(t, color)).opacity(w.active ? 1 : 0.75);
+    }
     return railCell(h_flex()
       .id(`space-${w.id}`)
       .relative()
@@ -1082,8 +1105,9 @@ export default class Spaces extends View {
       .when(w.active, (el) => el.bg(t.selected))
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => run("space.select", { id: w.id }))
-      .child(div().text_color(w.active ? t.foreground : t.muted).child(String(i + 1)))
-      .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
+      .tooltip(w.name)
+      .child(mark)
+      .child(div().absolute().right(2).text_color(tone(t, w.status)).child(glyph(w.status))));
   }
 
   // Each space's avatar for other mods (leddt-agents): { [space]: { icon, fill, letter } },

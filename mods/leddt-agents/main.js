@@ -2,7 +2,8 @@
 
 import { View, div, image, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input } from "gpui-base";
-import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, hc, notify } from "herdr";
+import { agents, terminals, panes, focused, spaces, run, theme, shared, setShared, setAgentOrder, openOverlay, closeOverlay, props, window, layout, layoutOptions, hc, notify } from "herdr";
+import { toggleSidebar } from "./sidebar.js";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -16,14 +17,15 @@ function find(node, id) {
 // The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
-// To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
-function toggleSidebar() {
-  const width = find(layout(), "sidebar")?.size?.px;
-  if (!narrow()) setShared("sidebar.width", width);
-  // Mods edited before the rail went by width still read the flag.
-  setShared("sidebar.collapsed", !narrow());
-  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
+// Agent address -> helpers folded (true) or shown (false), as the person last chose (as the shipped
+// sheet-side). Read fresh each time: several copies of this mod share the store.
+function helperChoices() {
+  try {
+    const value = JSON.parse(localStorage.getItem("helpers.folded") ?? "{}");
+    return value && typeof value === "object" && !Array.isArray(value) ? value : {};
+  } catch { return {}; }
 }
+const saveHelperChoices = (choices) => localStorage.setItem("helpers.folded", JSON.stringify(choices));
 
 // Drops what an agent puts before its title: a status glyph or spinner and the separator
 // after it ("✦  Working", "⠋ - Thinking"), and Codex's blinking "[ ! ] " / "[ . ] " mark.
@@ -153,6 +155,10 @@ export default class Agents extends View {
     const listed = new Set(list.map((a) => a.address));
     for (const [k, c] of Object.entries(this.changed)) if (!listed.has(k) && now - c.at > 30 * 86400000) delete this.changed[k];
     localStorage.setItem("changed", JSON.stringify(this.changed));
+    // A fold outlives its agent only as long as the agent's age record does.
+    const choices = helperChoices();
+    const stale = Object.keys(choices).filter((k) => !listed.has(k) && !(k in this.changed));
+    if (stale.length) { for (const k of stale) delete choices[k]; saveHelperChoices(choices); }
   }
 
   // Keep offline pins until their terminal returns, and keep each pending until
@@ -177,6 +183,17 @@ export default class Agents extends View {
 
   since(a) {
     return this.changed[a.address]?.at ?? 0;
+  }
+
+  // Whether an agent's helpers are folded: the person's choice for it, else the layout's Helpers
+  // option. A helper that needs you always shows.
+  helpersFolded(a, subs) {
+    if (subs.some((s) => kidStatus(s.t, this.listed) === "blocked")) return false;
+    return helperChoices()[a.address] ?? layoutOptions().helpers === "folded";
+  }
+
+  toggleHelpers(a, subs) {
+    saveHelperChoices({ ...helperChoices(), [a.address]: !this.helpersFolded(a, subs) });
   }
 
   rank(a) {
@@ -338,7 +355,7 @@ export default class Agents extends View {
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
       const r = row(a, i, subs);
-      if (this.folded.has(a.address)) return [r];
+      if (this.helpersFolded(a, subs)) return [r];
       return [r, ...subs.map((s) => this.subRow(t, s, shown, byPriority))];
     };
 
@@ -346,7 +363,7 @@ export default class Agents extends View {
     const fold = (a, subs) => {
       const sts = subs.map((s) => kidStatus(s.t, this.listed));
       const top = sts.reduce((m, s) => ((RANK[s] ?? 0) > (RANK[m] ?? 0) ? s : m), null);
-      const open = !this.folded.has(a.address);
+      const open = !this.helpersFolded(a, subs);
       return div()
         .id(`fold-${a.address}`)
         .h(18)
@@ -361,7 +378,7 @@ export default class Agents extends View {
         .hover((s) => s.bg(t.hover).text_color(t.foreground))
         .on_click((_e, cx) => {
           cx.stop_propagation();
-          open ? this.folded.add(a.address) : this.folded.delete(a.address);
+          this.toggleHelpers(a, subs);
           cx.notify();
         })
         .child(svg(`mods/workspace-chrome/chevron-${open ? "down" : "right"}.svg`).size(11).flex_none())
@@ -457,7 +474,7 @@ export default class Agents extends View {
         .when(Boolean(pic), el => el.child(div().id(`agent-fold-${a.address}`)
           .when(subs.length > 0, el => el.on_click((_e, cx) => {
             cx.stop_propagation();
-            this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
+            this.toggleHelpers(a, subs);
             cx.notify();
           })).child(pic)))
         .child(v_flex().flex_1().min_w(0).gap(1)

@@ -30,9 +30,10 @@ The root also has a 1px `border` around the whole window, and keeps its own `ter
 Options, in Settings › Look while the layout is shown (saved in `settings.json` under `layouts.leddt`):
 
 - **Pane gaps** (Off, 4, 8, 12; Off by default): the same as `main`'s. With a gap, panes and the right panel become separate rounded cards on `chrome`.
+- **Sidebar button** (Fold to rail, Hide): what the sidebar button does, as in `main`. The top row is `sheet-side`'s, which reads it; `leddt-tabs` follows a switch between the two and, while the sidebar is hidden, shows the button that brings it back, left of the tabs. `leddt-agents`' » on the rail uses the same toggle (`sidebar.js`, copied from `sheet-side` into both mods).
+- **Space marks** (Color, Letter/Icon; Letter/Icon by default, the look `leddt-spaces` always had): Letter/Icon shows each space's avatar (its project icon, else its letter on its color); Color shows, as `sheet-side`, a dot of the space's theme color, or the name's leading emoji (then left out of the name). Both also on the rail, which used to show the spaces' numbers.
+- **Helpers** (Show, Folded): whether an agent's helpers start shown or folded in `leddt-agents`. A fold you make on an agent is kept across restarts (`helpers.folded` in the mod's `localStorage`, dropped with the agent's age record), and a helper that needs you always shows.
 - **Command bar** (on by default): shows `command-row`; off, the 8px `work-bottom` margin takes its place.
-
-`main`'s Sidebar button, Space marks and Helpers options belong to `sheet-side`, so they aren't offered.
 
 The sidebar's top row (`brand`) is the shipped `sheet-side` (`part: top`), as in `main`: the Search or run field (the command palette) and the button that folds the sidebar to the rail. `workspace-status` is gone, as in `main`. The layout also names `leddt-files` in `link_handlers`, for Ctrl-clicks on Markdown files and images in terminals.
 

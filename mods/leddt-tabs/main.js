@@ -2,6 +2,7 @@ import { View, div, svg, image } from "gpui-kit";
 import { h_flex, Scrollbar, ScrollHandle } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, knownAgents, readTextFile, appHome, keys } from "herdr";
 import { newSplitTab } from "./split.js";
+import { DEFAULT_SIDEBAR_WIDTH, expanded, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
 function formatShortcut(keys, mac) {
   const labels = mac
@@ -145,6 +146,25 @@ export default class Tabs extends View {
     return (shared(KNOWN)?.[where] ?? []).find(a => a.installed && a.run?.length) ?? FALLBACK_AGENT;
   }
 
+  // The layout's Sidebar button option (as the shipped sheet-tabs): switching to "hide" takes a
+  // railed sidebar away at its remembered width; switching back to "rail" brings a hidden one back as the rail.
+  syncSidebar(sidebar) {
+    const previous = this.sidebarMode;
+    const mode = this.sidebarMode = sidebarMode();
+    if (!sidebar) return;
+    const width = sidebar.size?.px ?? DEFAULT_SIDEBAR_WIDTH;
+    // Only on a switch from rail, or while hidden: a visible sidebar being dragged narrow is the user's.
+    if (mode === "hide" && !expanded(width) && (previous === "rail" || sidebar.hidden)) {
+      if (previous === "rail" && !sidebar.hidden) hideSidebar();
+      const remembered = shared(sidebarWidthKey());
+      resizeSidebar(expanded(remembered) ? remembered : DEFAULT_SIDEBAR_WIDTH);
+    } else if (mode === "rail" && previous === "hide" && sidebar.hidden) {
+      if (expanded(width)) setShared(sidebarWidthKey(), width);
+      resizeSidebar(railWidth());
+      showSidebar();
+    }
+  }
+
   // One tab per wheel notch. A touchpad or smooth-scrolling mouse sends many
   // small events per gesture: a short swipe or one smoothed notch (about
   // 25 px) switches one tab, a longer swipe keeps going a tab per 60 px, at
@@ -251,6 +271,8 @@ export default class Tabs extends View {
         .when(c.active, el => el.child(foot("left").left(0)).child(foot("right").right(0)));
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
+    rememberWidth(root, sidebar);
+    this.syncSidebar(sidebar);
     // With the sidebar gone the sheet would touch the window's edge: give it the same margin as on the right.
     const leftMargin = find(root, "sheet-left-margin");
     if (leftMargin && Boolean(leftMargin.hidden) === Boolean(sidebar?.hidden))
@@ -283,6 +305,9 @@ export default class Tabs extends View {
     return h_flex().id("tab-row").relative().size_full().min_w(0).pl(lightsPadding).pr(12).gap(3)
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
+      // The sidebar hidden (Sidebar button: Hide): the button that brings it back.
+      .when(Boolean(sidebar?.hidden), el => el.child(bottom()
+        .child(button("restore-sidebar", svg("mods/workspace-chrome/sidebar.svg").size(15), toggleSidebar).tooltip("Show sidebar"))))
       .child(div().relative().flex_initial().min_w(0).h_full()
         .child(h_flex().id("tab-scroll").h_full().items_end().overflow_x_scroll().track_scroll(this.scroll)
           .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
