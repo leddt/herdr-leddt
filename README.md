@@ -1,7 +1,7 @@
 # herdr-leddt
 
 My customizations to the [Herdr app](https://gpui-kit.com): a layout, a set of mods and a light theme, all under the `leddt` name.
-They're up to date with Herdr 0.1.19: the cloned mods have the shipped changes from 0.1.14 through 0.1.19. The layout and seven of the mods are clones of shipped ones, and the other mods and the theme are new.
+They're up to date with Herdr 0.1.20: the cloned mods have the shipped changes from 0.1.14 through 0.1.20. The layout and seven of the mods are clones of shipped ones, and the other mods and the theme are new.
 
 Edit them in `~/.config/herdr-app`, or `$HERDR_APP_HOME` when it's set (live reload works there), then run `./sync.sh` to copy them here. The script needs `rsync`, which Git Bash on Windows doesn't include, and `node`.
 
@@ -9,9 +9,9 @@ Mods kept in another repo (a private one, say) can sit in the same Herdr home an
 
 ## Layout: `layouts/leddt.json`
 
-Built on the shipped `main` layout of Herdr 0.1.19 and its look: the sidebar and the tab row sit on the `chrome` background, and the panes and the right panel share one `sheet`, a row with rounded corners (`corners`, 11px) on the terminals' background. The active tab joins the sheet, and a pane's header takes the color of a full-screen program's own background (`program_background`), so tab, header and program read as one surface. Panes are split by a 1px line inside the sheet; unfocused ones fade a little (`veil: 0.15`), and a lone pane has no focus line (`focus_lone: false`). The right panel's blocks get `bare: true`: no card of their own, the sheet shows through. Where it differs from `main`:
+Built on the shipped `main` layout of Herdr 0.1.20 and its look: the sidebar and the tab row sit on the `chrome` background, and the panes and the right panel share one `sheet`, a row with rounded corners (`corners`, 11px) on the terminals' background. The active tab joins the sheet, and a pane's header takes the color of a full-screen program's own background (`program_background`), so tab, header and program read as one surface. Panes are split by a 1px line inside the sheet; unfocused ones fade a little (`veil: 0.15`), and a lone pane has no focus line (`focus_lone: false`). The right panel's blocks get `bare: true`: no card of their own, the sheet shows through. Where it differs from `main`:
 
-| Block | `main` (0.1.19) | `leddt` |
+| Block | `main` (0.1.20) | `leddt` |
 |---|---|---|
 | Sidebar spaces list (`spaces`) | `sheet-side` (`spaces`) | `leddt-spaces` |
 | Sidebar agents list (`agents`) | `sheet-side` (`agents`) | `leddt-agents` |
