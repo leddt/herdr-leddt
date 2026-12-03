@@ -218,7 +218,10 @@
           },
           "window_drag": true,
           "content": {
-            "mod": "workspace-chrome"
+            "mod": "sheet-side",
+            "props": {
+              "part": "top"
+            }
           }
         },
         {
@@ -269,7 +272,7 @@
           "id": "sidebar-footer",
           "type": "block",
           "size": {
-            "px": 69
+            "px": 32
           },
           "content": {
             "mod": "leddt-chrome",

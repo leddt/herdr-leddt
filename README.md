@@ -13,11 +13,10 @@ Built on the shipped `main` layout of Herdr 0.1.19 and its look: the sidebar and
 
 | Block | `main` (0.1.19) | `leddt` |
 |---|---|---|
-| Brand row (`brand`) | `sheet-side` (`top`) | `workspace-chrome` |
 | Sidebar spaces list (`spaces`) | `sheet-side` (`spaces`) | `leddt-spaces` |
 | Sidebar agents list (`agents`) | `sheet-side` (`agents`) | `leddt-agents` |
 | Above the sidebar footer | — | **new** `leddt-usage` block (52px) |
-| Sidebar footer (`sidebar-footer`) | `sheet-side` (`foot`) | `leddt-chrome` (69px) |
+| Sidebar footer (`sidebar-footer`) | `sheet-side` (`foot`) | `leddt-chrome` (32px, as `main`'s) |
 | Tab bar (`tabs`) | `sheet-tabs` | `leddt-tabs` |
 | Pane header | `sheet-pane` | `leddt-pane` |
 | Right panel, Files (`files`) | `files` | `leddt-files` |
@@ -35,7 +34,7 @@ Options, in Settings › Look while the layout is shown (saved in `settings.json
 
 `main`'s Sidebar button, Space marks and Helpers options belong to `sheet-side`, so they aren't offered.
 
-The brand row is still the shipped `workspace-chrome`, and `workspace-status` is gone, as in `main`. The layout also names `leddt-files` in `link_handlers`, for Ctrl-clicks on Markdown files and images in terminals.
+The sidebar's top row (`brand`) is the shipped `sheet-side` (`part: top`), as in `main`: the Search or run field (the command palette) and the button that folds the sidebar to the rail. `workspace-status` is gone, as in `main`. The layout also names `leddt-files` in `link_handlers`, for Ctrl-clicks on Markdown files and images in terminals.
 
 A mod pane, like `leddt-review`'s Findings, has no folder of its own. When one is focused, Files, Changes, the "New Split Tab" button and the pane header's split buttons use the folder of the first terminal in its tab instead of falling back to the space's. A mod pane can also name its own folder in the shared value `leddt.pane-folders` (`{ [pane]: folder }`), which comes before its tab's terminal. Herdr's own tab creation (the terminal and agent buttons, the ⋯ menu, shortcuts) still starts in the space's folder.
 
@@ -106,11 +105,14 @@ The header shows a pane's own name (Rename in the pane menu, or `pane.rename`) f
 
 Shortcut hints are written as the shipped `menu` writes them since 0.1.19 (`Ctrl ⇧ T`, `⌘⇧T` on macOS). Tab and terminal menus still use the shipped `menu`.
 
-### `leddt-chrome` (from `workspace-chrome`)
+### `leddt-chrome` (the sidebar footer)
 
-- **Keyboard shortcuts button** in the sidebar footer, right of Settings: a keyboard icon that opens Herdr's shortcuts overlay (`app.help`). Its tooltip shows the key bound to it in `keys.json` (Ctrl+? here). It's hidden when the sidebar is the narrow rail, which has no room for it; the key still works. Its `keyboard.svg` is in the mod's folder. Only the footer block uses this clone; the brand row stays on the shipped mod. The footer has no line above it: `leddt-usage`, just above, draws the one that ends the lists.
+`sheet-side`'s footer, as in `main`: the shown space's machine ("This computer", or the machine's name), which opens `sheet-side`'s machines menu (switch, Add machine, Manage machines), and Settings, with a dot when an update is ready. On the rail, just the two icons.
 
-The icon paths in the five clones that have their own icons point at their own folder instead of the shipped mod's.
+- **Keyboard shortcuts button** left of Settings: a keyboard icon that opens Herdr's shortcuts overlay (`app.help`). Its tooltip shows the key bound to it, written as Herdr writes keys. It's hidden on the rail, which has no room for it; the key still works. Its `keyboard.svg` is in the mod's folder.
+- No line above it: `leddt-usage`, just above, draws the one that ends the lists.
+
+The icon paths in the clones that have their own icons point at their own folder instead of the shipped mod's.
 
 ## New mods
 
