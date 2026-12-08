@@ -121,6 +121,8 @@ The icon paths in the clones that have their own icons point at their own folder
 
 Two lines at the bottom of the sidebar, above its footer, with a hairline above them, showing Claude plan usage: **5h** (session) and **Week**, each with a meter as wide as the sidebar allows, its % and the time until it resets. On the narrow rail, only the two percentages show (coloured from 70%), with the details in their tooltips. It reads the OAuth token from `~/.claude/.credentials.json`, calls `api.anthropic.com/api/oauth/usage`, and refreshes every 5 minutes (click it to refresh now, at most once every 30 seconds). An error replaces the meters, except a 429 (rate limit): the last values stay, and it waits for `Retry-After` or a doubling backoff (5 minutes up to 1 hour) before asking again.
 
+When the token has expired (a 401), which happens when no Claude Code has called the API for a few hours, it renews it itself, at most once every 15 minutes: it runs `claude auth status`, and if the token didn't change, a one-word `claude -p` on Haiku with no tools, MCP servers, settings or saved session (a second or two, a few tokens), then asks again. Only when that fails does it show "token expired: run claude". Past the sign-in's own end (`refreshTokenExpiresAt`), nothing but a new login helps, and it says "signed out: run claude auth login".
+
 ### `leddt-context`
 
 The popover that opens from the context chip in `leddt-pane`. It has two modes, and it remembers which one you used last (`leddt-context.mode`):

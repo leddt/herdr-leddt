@@ -1,11 +1,34 @@
 import { View, div } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, home, readTextFile, layout } from "herdr";
+import { theme, home, readTextFile, layout, exec, checking } from "herdr";
 
 const URL = "https://api.anthropic.com/api/oauth/usage";
 const POLL_MS = 5 * 60000;
 const CLICK_MS = 30000;
 const MAX_BACKOFF_MS = 60 * 60000;
+const RENEW_MS = 15 * 60000;
+
+async function credentials() {
+  const raw = await readTextFile(`${home()}/.claude/.credentials.json`);
+  return (raw && JSON.parse(raw)?.claudeAiOauth) || null;
+}
+
+// Herdr may not have ~/.local/bin (the native installer's) in its PATH.
+async function claude(args) {
+  const opts = { cwd: home(), timeout: 90000 };
+  try { return await exec("claude", args, opts); } catch { return exec(`${home()}/.local/bin/claude`, args, opts); }
+}
+
+// The access token lasts a few hours and only Claude Code renews it (as it starts or calls the API). First
+// `claude auth status`, which costs nothing; if the token didn't change, a one-word `claude -p`
+// on Haiku without tools, MCP, settings or saved session (a second or two, a few tokens).
+async function renew(old) {
+  await claude(["auth", "status"]).catch(() => {});
+  if ((await credentials())?.accessToken !== old) return true;
+  await claude(["-p", "ok", "--model", "haiku", "--tools", "", "--strict-mcp-config",
+    "--setting-sources", "", "--no-session-persistence"]).catch(() => {});
+  return (await credentials())?.accessToken !== old;
+}
 
 function untilText(iso) {
   if (!iso) return "";
@@ -46,6 +69,7 @@ export default class ClaudeUsage extends View {
     this.nextAt = 0;        // when the next scheduled poll is due
     this.blockedUntil = 0;  // after a 429: no request before this, not even on click
     this.backoff = 0;
+    this.renewedAt = 0;     // the last try at renewing an expired token: at most every RENEW_MS
     this.refresh(cx);
     cx.timer.every(30000, (cx) => this.refresh(cx));
   }
@@ -62,12 +86,21 @@ export default class ClaudeUsage extends View {
     this.nextAt = now + POLL_MS;
     cx.spawn(async (cx) => {
       try {
-        const raw = await readTextFile(`${home()}/.claude/.credentials.json`);
-        const token = raw && JSON.parse(raw)?.claudeAiOauth?.accessToken;
-        if (!token) throw new Error("not signed in");
-        const r = await fetch(URL, {
+        const creds = await credentials();
+        if (!creds?.accessToken) throw new Error("not signed in");
+        const get = (token) => fetch(URL, {
           headers: { Authorization: `Bearer ${token}`, "anthropic-beta": "oauth-2025-04-20" },
         });
+        let r = await get(creds.accessToken);
+        // Past the sign-in's own end (refreshTokenExpiresAt) nothing renews it but a new login.
+        const loginOver = creds.refreshTokenExpiresAt && Date.now() > creds.refreshTokenExpiresAt;
+        if (r.status === 401 && loginOver) throw new Error("signed out: run claude auth login");
+        if (r.status === 401 && !checking() && Date.now() - this.renewedAt > RENEW_MS) {
+          this.renewedAt = Date.now();
+          this.error = "token expired, renewing…";
+          cx.notify();
+          if (await renew(creds.accessToken)) r = await get((await credentials()).accessToken);
+        }
         if (r.status === 429) {
           const after = Number(r.headers?.get?.("retry-after")) * 1000;
           this.backoff = Math.min(this.backoff ? this.backoff * 2 : POLL_MS, MAX_BACKOFF_MS);
