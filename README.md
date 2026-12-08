@@ -1,7 +1,7 @@
 # herdr-leddt
 
 My customizations to the [Herdr app](https://gpui-kit.com): a layout, a set of mods and a light theme, all under the `leddt` name.
-They're up to date with Herdr 0.1.20: the cloned mods have the shipped changes from 0.1.14 through 0.1.20. The layout and seven of the mods are clones of shipped ones, and the other mods and the theme are new.
+They're up to date with Herdr 0.1.21: the cloned mods have the shipped changes from 0.1.14 through 0.1.21. The layout and seven of the mods are clones of shipped ones, and the other mods and the theme are new.
 
 Edit them in `~/.config/herdr-app`, or `$HERDR_APP_HOME` when it's set (live reload works there), then run `./sync.sh` to copy them here. The script needs `rsync`, which Git Bash on Windows doesn't include, and `node`.
 
@@ -9,9 +9,9 @@ Mods kept in another repo (a private one, say) can sit in the same Herdr home an
 
 ## Layout: `layouts/leddt.json`
 
-Built on the shipped `main` layout of Herdr 0.1.20 and its look: the sidebar and the tab row sit on the `chrome` background, and the panes and the right panel share one `sheet`, a row with rounded corners (`corners`, 11px) on the terminals' background. The active tab joins the sheet, and a pane's header takes the color of a full-screen program's own background (`program_background`), so tab, header and program read as one surface. Panes are split by a 1px line inside the sheet; unfocused ones fade a little (`veil: 0.15`), and a lone pane has no focus line (`focus_lone: false`). The right panel's blocks get `bare: true`: no card of their own, the sheet shows through. Where it differs from `main`:
+Built on the shipped `main` layout of Herdr 0.1.21 and its look: the sidebar and the tab row sit on the `chrome` background, and the panes and the right panel share one `sheet`, a row with rounded corners (`corners`, 11px) on the terminals' background. The active tab joins the sheet, and a pane's header takes the color of a full-screen program's own background (`program_background`), so tab, header and program read as one surface. Panes are split by a 1px line inside the sheet; unfocused ones fade a little (`veil: 0.15`), and a lone pane has no focus line (`focus_lone: false`). The right panel's blocks get `bare: true`: no card of their own, the sheet shows through. Where it differs from `main`:
 
-| Block | `main` (0.1.20) | `leddt` |
+| Block | `main` (0.1.21) | `leddt` |
 |---|---|---|
 | Sidebar spaces list (`spaces`) | `sheet-side` (`spaces`) | `leddt-spaces` |
 | Sidebar agents list (`agents`) | `sheet-side` (`agents`) | `leddt-agents` |
@@ -76,6 +76,7 @@ The header shows a pane's own name (Rename in the pane menu, or `pane.rename`) f
 ### `leddt-tabs` (from `tabs`)
 
 - **The new look's tabs**, as `sheet-tabs`: tabs sit on the row's bottom edge, rounded on top; the active one has the sheet's color (a full-screen program's own background when it fills the sheet, with matching ink) and two small curves (`foot-left.svg`, `foot-right.svg`, from `sheet-tabs`) that join it to the sheet. A zoomed tab shows the unzoom icon. The buttons line up with the tabs. With the sidebar hidden, it shows the `sheet-left-margin` block, so the sheet doesn't touch the window's edge.
+- **Hidden-tab counts instead of a scrollbar**, as `sheet-tabs` since 0.1.21: when the tabs overflow, a pill on each side that has tabs scrolled out of view (`‹ 3`, `2 ›`) and a fade over the tabs' edge. Click a pill to list those tabs in a popup (the mod opened with `props.hidden`); arrows and Enter, or a click, select one.
 - **Four new-tab buttons instead of "+"**: a terminal tab (`tab.new`; its tooltip shows the key bound to it), a tab running the most used agent (the first installed one in `knownAgents()`, Claude if none; its icon shows which), unnamed as in Herdr's new-tab menu since 0.1.19, so it follows the program and shows the shell again once the agent exits, "New Split Tab" (the pane header's split-right icon: an unnamed tab running that same agent with a shell split to its right, both in the space's current folder; `split.js`), and "⋯", which opens Herdr's new-tab menu. The agent list is shared with `new-menu` (`new-menu.agents`) and asked for again at most once a minute per machine.
 - **Panel buttons from the layout:** after Files and Changes, one button per block of the `panel-body` stack whose props have `panel: { label, icon }` (Branches and Jira here), shown once its mod's `main.js` is found in the Herdr home (checked again every 30s while it's missing, so a mod added later gets its button). These aren't among the welcome screen's `workspace.panels`, so they're always offered, and they're remembered per space like the others.
 
@@ -108,7 +109,7 @@ Shortcut hints are written as the shipped `menu` writes them since 0.1.19 (`Ctrl
 
 ### `leddt-chrome` (the sidebar footer)
 
-`sheet-side`'s footer, as in `main`: the shown space's machine ("This computer", or the machine's name), which opens `sheet-side`'s machines menu (switch, Add machine, Manage machines), and Settings, with a dot when an update is ready. On the rail, just the two icons.
+`sheet-side`'s footer, as in `main`: the shown space's machine ("This computer", or the machine's name), which opens `sheet-side`'s machines menu (switch, Add machine, Manage machines), and Settings, with a dot when an update is ready, or, as `sheet-side` since 0.1.21, when one is available but not downloading on its own (Settings › Updates on Notify only or Off). On the rail, just the two icons.
 
 - **Keyboard shortcuts button** left of Settings: a keyboard icon that opens Herdr's shortcuts overlay (`app.help`). Its tooltip shows the key bound to it, written as Herdr writes keys. It's hidden on the rail, which has no room for it; the key still works. Its `keyboard.svg` is in the mod's folder.
 - No line above it: `leddt-usage`, just above, draws the one that ends the lists.
