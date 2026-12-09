@@ -5,7 +5,38 @@ They're up to date with Herdr 0.1.21: the cloned mods have the shipped changes f
 
 Edit them in `~/.config/herdr-app`, or `$HERDR_APP_HOME` when it's set (live reload works there), then run `./sync.sh` to copy them here. The script needs `rsync`, which Git Bash on Windows doesn't include, and `node`.
 
-Mods kept in another repo (a private one, say) can sit in the same Herdr home and have blocks in the installed layout. `sync.sh` only copies the `leddt-*` mods, and it drops from the published layouts every block whose mod Herdr doesn't ship (`installed.json`) and this repo doesn't have, so the published layout never names them. A stack that showed a dropped block shows its first child instead.
+## Adding mods from elsewhere
+
+Mods that aren't in this repo (your own, or a private repo's) can sit in the same Herdr home and plug into the leddt layout:
+
+1. **Copy the mod** into the Herdr home's `mods/<name>/` as a real folder (Herdr's live reload doesn't follow a symlink).
+2. **Add its block** to the right panel's `panel-body` stack in `layouts/leddt.json`. With `panel: { label, icon }` in its props, `leddt-tabs` gives it a button in the tab bar, after Files and Changes, once the mod's `main.js` is there. `bare: true` drops the panel's own card, as for the others:
+
+   ```json
+   {
+     "id": "my_panel",
+     "type": "block",
+     "content": {
+       "mod": "my-panel",
+       "props": { "panel": { "label": "My panel", "icon": "mods/my-panel/icon.svg" }, "bare": true }
+     }
+   }
+   ```
+
+3. **Optionally, add its switch** to the layout's root `options`, named `panel_<block id>`, so Settings › Look can hide it. Without one, the panel is always offered.
+
+   ```json
+   "panel_my_panel": { "kind": "switch", "label": "My panel", "description": "Show the My panel button and panel beside the tabs.", "default": true }
+   ```
+
+   Option keys only take `a-z`, `0-9` and `_`, so the block's id can't have a `-`.
+
+4. **Optionally, follow the leddt conventions** for a mod pane (a pane it opens beside the terminals), all shared values:
+   - `leddt.pane-folders` (`{ [pane]: folder }`): the folder Files, Changes, Branches and the pane header follow while that pane is focused.
+   - `leddt.pane-titles` (`{ [pane]: name }`): the name `leddt-pane` shows in its header.
+   - `leddt-files.open` (`{ path, on, at }`): shows that file in the Files panel and switches to it (honoured within 10s).
+
+`sync.sh` only copies the `leddt-*` mods, and drops from the published layouts every block whose mod Herdr doesn't ship (`installed.json`) and this repo doesn't have, with its `panel_<id>` switch, so the published layout never names them. A stack that showed a dropped block shows its first child instead. Your installed layout keeps them: the sync only goes from the Herdr home to this repo. If you install the layout from this repo again, add the blocks and switches back.
 
 ## Layout: `layouts/leddt.json`
 
@@ -34,6 +65,7 @@ Options, in Settings › Look while the layout is shown (saved in `settings.json
 - **Space marks** (Color, Letter/Icon; Letter/Icon by default, the look `leddt-spaces` always had): Letter/Icon shows each space's avatar (its project icon, else its letter on its color); Color shows, as `sheet-side`, a dot of the space's theme color, or the name's leading emoji (then left out of the name). `leddt-agents` follows: in Color, its rows show the agent's icon with the space's mark on its corner. Both also on the rail, which used to show the spaces' numbers.
 - **Helpers** (Show, Folded): whether an agent's helpers start shown or folded in `leddt-agents`. A fold you make on an agent is kept across restarts (`helpers.folded` in the mod's `localStorage`, dropped with the agent's age record), and a helper that needs you always shows.
 - **Command bar** (on by default): shows `command-row`; off, the 8px `work-bottom` margin takes its place.
+- **Files panel**, **Changes panel**, **Branches panel**, **Jira panel** (switches, all on by default): whether that panel's button shows in the tab bar and the panel can open. `leddt-tabs` reads `panel_<id>` for each block of the `panel-body` stack; a block without a switch stays on. `sync.sh` drops the switch of a block it drops (a mod kept in another repo). Turning off the open panel closes it.
 
 The sidebar's top row (`brand`) is the shipped `sheet-side` (`part: top`), as in `main`: the Search or run field (the command palette) and the button that folds the sidebar to the rail. `workspace-status` is gone, as in `main`. The layout also names `leddt-files` in `link_handlers`, for Ctrl-clicks on Markdown files and images in terminals.
 
@@ -78,7 +110,8 @@ The header shows a pane's own name (Rename in the pane menu, or `pane.rename`) f
 - **The new look's tabs**, as `sheet-tabs`: tabs sit on the row's bottom edge, rounded on top; the active one has the sheet's color (a full-screen program's own background when it fills the sheet, with matching ink) and two small curves (`foot-left.svg`, `foot-right.svg`, from `sheet-tabs`) that join it to the sheet. A zoomed tab shows the unzoom icon. The buttons line up with the tabs. With the sidebar hidden, it shows the `sheet-left-margin` block, so the sheet doesn't touch the window's edge.
 - **Hidden-tab counts instead of a scrollbar**, as `sheet-tabs` since 0.1.21: when the tabs overflow, a pill on each side that has tabs scrolled out of view (`‹ 3`, `2 ›`) and a fade over the tabs' edge. Click a pill to list those tabs in a popup (the mod opened with `props.hidden`); arrows and Enter, or a click, select one.
 - **Four new-tab buttons instead of "+"**: a terminal tab (`tab.new`; its tooltip shows the key bound to it), a tab running the most used agent (the first installed one in `knownAgents()`, Claude if none; its icon shows which), unnamed as in Herdr's new-tab menu since 0.1.19, so it follows the program and shows the shell again once the agent exits, "New Split Tab" (the pane header's split-right icon: an unnamed tab running that same agent with a shell split to its right, both in the space's current folder; `split.js`), and "⋯", which opens Herdr's new-tab menu. The agent list is shared with `new-menu` (`new-menu.agents`) and asked for again at most once a minute per machine.
-- **Panel buttons from the layout:** after Files and Changes, one button per block of the `panel-body` stack whose props have `panel: { label, icon }` (Branches and Jira here), shown once its mod's `main.js` is found in the Herdr home (checked again every 30s while it's missing, so a mod added later gets its button). These aren't among the welcome screen's `workspace.panels`, so they're always offered, and they're remembered per space like the others.
+- **Panel buttons from the layout:** after Files and Changes, one button per block of the `panel-body` stack whose props have `panel: { label, icon }` (Branches and Jira here), shown once its mod's `main.js` is found in the Herdr home (checked again every 30s while it's missing, so a mod added later gets its button). These aren't among the welcome screen's `workspace.panels`, so they're offered unless their layout switch is off, and they're remembered per space like the others.
+- **Panel switches:** reads the layout's `panel_<id>` options (`layoutOptions()`): a panel switched off loses its button (Files and Changes too, on top of `workspace.panels`), isn't restored for a space that remembered it, and closes if it was open.
 
 ### `leddt-files` (from `files`)
 
@@ -201,7 +234,7 @@ A pane that renders a markdown file (`TextView.markdown`, text selectable), open
 
 A pane that shows an image file, opened from the eye button in `leddt-files`. Its props are `{ file, id }` (an absolute, local path, and the id `leddt-files` sends it other files by; see Previews above).
 
-- **Zoom:** the zoom bar of `compagnons-forge`'s graph view (−, the zoom % that goes back to 100%, +, Fit), next to the image's size in pixels. Steps from 10% to 800%; Ctrl+wheel zooms smoothly around the pointer. It opens in Fit, which follows the pane's size until you zoom; a raster image is never enlarged by Fit (at most 100%), an SVG is. Drag or wheel to move a larger image (Shift+wheel: sideways), with thin bars showing where you are; a smaller one is centered.
+- **Zoom:** a zoom bar (−, the zoom % that goes back to 100%, +, Fit), next to the image's size in pixels. Steps from 10% to 800%; Ctrl+wheel zooms smoothly around the pointer. It opens in Fit, which follows the pane's size until you zoom; a raster image is never enlarged by Fit (at most 100%), an SVG is. Drag or wheel to move a larger image (Shift+wheel: sideways), with thin bars showing where you are; a smaller one is centered.
 - **Sharp SVGs:** an SVG is shown from a copy of its text with the root's `width` and `height` set to twice its shown size (at most 8192 px a side; a `viewBox` is added when it has none), so GPUI draws the vector at that size. A new copy is made when the zoom or the pane's size changes; the previous one stays shown, stretched, in the meantime. Its natural size comes from its `width`/`height`, else its `viewBox`. SVGs are read with `readTextFile`, so one over 1 MiB can't be shown.
 - **Other images:** copied as is; their natural size is measured by showing the copy once, out of sight, at its own size.
 - **Copies:** `image()` only reads files under the app folder (absolute and `..` paths show nothing), so the image is shown from `data/leddt-image/<key>-<time>.<ext>`: each viewer deletes its earlier copies when it makes one, and any made over a day ago go too. It's `cp`/`find` on Linux and macOS, `Copy-Item` in PowerShell on Windows; no other tool is needed. It watches the file's folder and makes a new copy when the file changes. `leddt-files` has the same code for its inline view.

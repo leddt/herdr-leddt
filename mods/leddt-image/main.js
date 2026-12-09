@@ -2,7 +2,7 @@
 // image() only reads under the app folder: the image is shown from a copy in data/leddt-image/,
 // made again when the file changes. An SVG's copy is the same text with its width and height
 // set to twice the shown size, so GPUI draws it sharp at any zoom. Works on Linux, macOS, Windows.
-// Zoom bar from compagnons-forge's graph view; drag or wheel to move, Ctrl+wheel to zoom.
+// Zoom bar; drag or wheel to move, Ctrl+wheel to zoom.
 // The button left of it puts a checkerboard, white or gray behind the image (its transparency).
 // leddt-files reuses it for another image: leddt-preview.show { [props.id]: { file, at } }.
 import { View, div, image, PathBuilder, Background } from "gpui-kit";

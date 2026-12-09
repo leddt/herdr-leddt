@@ -24,13 +24,19 @@ rsync -a --delete \
 
 # Layouts: drop every block whose mod Herdr doesn't ship and this repo doesn't publish (mods
 # kept in another repo, e.g. a private one), so the published layout only needs what's here.
-# A stack that showed a dropped child shows its first one instead.
+# A stack that showed a dropped child shows its first one instead, and the root's `panel_<id>`
+# options of dropped blocks go too (the other repo's install adds them back).
 node - "$HOME_DIR/installed.json" "$REPO" <<'EOF'
 const fs = require("fs"), path = require("path");
 const [installed, repo] = process.argv.slice(-2);
 const shipped = Object.keys(JSON.parse(fs.readFileSync(installed, "utf8"))).filter((k) => !k.includes(":"));
 const known = new Set([...shipped, ...fs.readdirSync(path.join(repo, "mods"))]);
-const dropped = (node) => node?.content?.mod && !known.has(node.content.mod);
+const gone = new Set();
+const dropped = (node) => {
+  const out = node?.content?.mod && !known.has(node.content.mod);
+  if (out) gone.add(node.id);
+  return out;
+};
 function strip(node) {
   if (Array.isArray(node.children)) {
     node.children = node.children.filter((c) => !dropped(c)).map(strip);
@@ -41,7 +47,10 @@ function strip(node) {
 }
 for (const name of fs.readdirSync(path.join(repo, "layouts")).filter((f) => f.endsWith(".json"))) {
   const file = path.join(repo, "layouts", name);
-  fs.writeFileSync(file, JSON.stringify(strip(JSON.parse(fs.readFileSync(file, "utf8"))), null, 2) + "\n");
+  gone.clear();
+  const root = strip(JSON.parse(fs.readFileSync(file, "utf8")));
+  for (const id of gone) if (root.options) delete root.options[`panel_${id}`];
+  fs.writeFileSync(file, JSON.stringify(root, null, 2) + "\n");
 }
 EOF
 

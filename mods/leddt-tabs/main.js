@@ -1,6 +1,6 @@
 import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { h_flex, v_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, settings, knownAgents, readTextFile, appHome, keys } from "herdr";
+import { spaces, panes, run, openOverlay, closeOverlay, props, theme, window, shared, setShared, layout, layoutOptions, settings, knownAgents, readTextFile, appHome, keys } from "herdr";
 import { newSplitTab } from "./split.js";
 import { DEFAULT_SIDEBAR_WIDTH, expanded, railWidth, sidebarMode, sidebarWidthKey, resizeSidebar, rememberWidth, toggleSidebar, hideSidebar, showSidebar } from "./sidebar.js";
 
@@ -380,9 +380,13 @@ export default class Tabs extends View {
     // `panel: { label, icon }`, offered whenever its mod is installed (they aren't among the
     // welcome screen's panels).
     // The remembered panel of each space counts them all, so one isn't dropped while its check runs.
-    const others = (body?.children ?? []).filter(c => c.id !== "files" && c.id !== "changes" && c.content?.props?.panel);
+    // The layout's `panel_<id>` switches (Settings > Look) turn a panel off; one without a switch stays on.
+    const opts = layoutOptions(), allowed = id => opts[`panel_${id}`] !== false;
+    const others = (body?.children ?? []).filter(c => c.id !== "files" && c.id !== "changes" && c.content?.props?.panel && allowed(c.id));
     const extras = others.filter(c => this.installed(cx, c.content.mod));
-    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]), ...others.map(c => c.id)];
+    const enabled = [...(shared("workspace.panels") ?? ["files", "changes"]).filter(allowed), ...others.map(c => c.id)];
+    // The open panel just got switched off: close it.
+    if (panel && !panel.hidden && body?.active && !allowed(body.active)) run("layout.hide", { id: "panel" });
     this.syncPanel(space, panel, body, enabled);
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;

@@ -230,6 +230,30 @@
           }
         }
       }
+    },
+    "panel_files": {
+      "kind": "switch",
+      "label": "Files panel",
+      "description": "Show the Files button and panel beside the tabs.",
+      "default": true
+    },
+    "panel_changes": {
+      "kind": "switch",
+      "label": "Changes panel",
+      "description": "Show the Changes button and panel beside the tabs.",
+      "default": true
+    },
+    "panel_branches": {
+      "kind": "switch",
+      "label": "Branches panel",
+      "description": "Show the Branches button and panel beside the tabs.",
+      "default": true
+    },
+    "panel_jira": {
+      "kind": "switch",
+      "label": "Jira panel",
+      "description": "Show the Jira button and panel beside the tabs.",
+      "default": true
     }
   },
   "titlebar": "none",
